@@ -14,6 +14,7 @@ button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--
 input,select,textarea{font:inherit;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}label{font-size:13px;color:var(--mut)}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.line{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0}.line input{width:130px;flex:none}
 .big{font-size:24px;font-weight:600}a{color:var(--acc)}
 </style></head><body><main>
 <h1>FBA Hub</h1><nav id="nav"></nav><div id="view"></div>
@@ -32,6 +33,17 @@ const gbp=n=>(n<0?'-£':'£')+Math.abs(n).toFixed(2);
 const units=o=>o.items.reduce((a,i)=>a+i.qty,0);
 // delivery and other order fees are shared across items in proportion to line price
 const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(o.total/sum)/i.qty:o.total/units(o)};
+// each order line is a batch of stock with its own cost. Shipments use the batch they were picked from;
+// older records that have no batch use the earliest order with that ASIN, bought on or before the shipment date
+function stock(){const lots=db.orders.flatMap(o=>o.items.map((i,pos)=>({o,i,pos,left:i.qty}))).sort((a,b)=>a.o.date.localeCompare(b.o.date)),used=new Map();
+ const take=(x,l,q)=>{l.left-=q;used.get(x).push({l,q})};
+ const rows=[...db.shipments].sort((a,b)=>a.date.localeCompare(b.date)).flatMap(s=>s.items.map(x=>({x,date:s.date})));
+ rows.forEach(({x})=>{used.set(x,[]);const l=x.order&&lots.find(l=>l.o.id===x.order&&l.pos===x.pos);if(l)take(x,l,x.qty)});
+ rows.forEach(({x,date})=>{if(x.order||!x.asin)return;let need=x.qty;
+  for(const l of lots)if(need>0&&l.left>0&&l.i.asin===x.asin&&l.o.date<=date){const q=Math.min(need,l.left);take(x,l,q);need-=q}});
+ return{lots,used}}
+const cleanAsin=t=>t.trim().toUpperCase(),badAsin=a=>a&&!/^[A-Z0-9]{10}$/.test(a);
+const itemRow=()=>`<div class="grid" data-item>${[['name','Item'],['asin','ASIN (optional)'],['qty','Quantity','number'],['line','Price for all units £','number']].map(([k,l,t])=>`<label>${l}<input data-f="${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>`;
 function track(o){const t=encodeURIComponent(o.tracking);if(!t)return'<span class="mut">No tracking</span>';
  const u=o.courier==='Royal Mail'?'https://www.royalmail.com/track-your-item#/tracking-results/'+t:o.courier==='Evri'?'https://www.evri.com/track/parcel/'+t:'https://www.google.com/search?q='+t;
  return `${esc(o.courier)} <a href="${u}" target="_blank" rel="noopener">${esc(o.tracking)}</a>`}
@@ -46,10 +58,12 @@ Home(){const spend=db.orders.reduce((a,o)=>a+o.total,0),sent=db.shipments.reduce
  <div class="card"><h2>Backup</h2><p class="mut">Your changes are saved in this browser only. Download a backup now and then.</p><button id="exp">Download backup</button> <label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label></div>`},
 Orders(){return `<div class="card"><h2>Add an order</h2><p class="mut">Paste the order email text to fill in what can be found, then check it.</p>
  <textarea id="paste" rows="3"></textarea><p><button id="read">Read email</button></p>
- <div class="grid">${[['shop','Shop'],['ref','Order number'],['date','Order date','date'],['total','Total paid £','number'],['item','Item'],['qty','Quantity','number'],['courier','Courier'],['tracking','Tracking number']].map(([k,l,t])=>`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>
+ <div class="grid">${[['shop','Shop'],['ref','Order number'],['date','Order date','date'],['total','Total paid £','number'],['courier','Courier'],['tracking','Tracking number']].map(([k,l,t])=>`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>
+ <h2>Products</h2><p class="mut">With one product you can leave its price blank. With several, enter each price; delivery and discounts are shared between them.</p>
+ <div id="items">${itemRow()}</div><p><button id="more">Add another product</button></p>
  <button class="main" id="add">Add order</button></div>`+
  [...db.orders].sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<div class="card"><h2>${esc(o.shop)} <span class="mut">${esc(o.ref)}</span></h2>
- <div class="mut">${esc(o.date)} · ${gbp(o.total)}</div>${o.items.map(i=>`<div>${i.qty} × ${esc(i.name)}</div>`).join('')}
+ <div class="mut">${esc(o.date)} · ${gbp(o.total)}</div>${o.items.map((i,n)=>`<div class="line"><span>${i.qty} × ${esc(i.name)}</span><input data-asin="${esc(o.id)}" data-pos="${n}" value="${esc(i.asin)}" placeholder="ASIN" aria-label="ASIN for ${esc(i.name)}"></div>`).join('')}
  <p>${track(o)}</p>${o.note?`<p class="warn">${esc(o.note)}</p>`:''}
  <div class="grid"><select data-status="${esc(o.id)}">${STATUS.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
  <input data-track="${esc(o.id)}" value="${esc(o.tracking)}" placeholder="Tracking number"></div><button data-del="${esc(o.id)}">Delete</button></div>`).join('')},
@@ -57,9 +71,14 @@ Amazon(){const a=window.AMAZON;if(!a)return '<div class="card"><h2>Amazon</h2><p
  return `<div class="card mut">Last updated ${esc(a.updated)}</div><div class="grid"><div class="card"><div class="mut">Units sold, last ${esc(a.days)} days</div><div class="big">${esc(a.sales.units)}</div></div><div class="card"><div class="mut">Sales, last ${esc(a.days)} days</div><div class="big">${gbp(Number(a.sales.revenue))}</div></div></div>
  <div class="card scroll"><h2>FBA stock</h2><table><tr><th>Product</th><th>Available</th><th>Inbound</th><th>Reserved</th></tr>${a.stock.map(x=>`<tr><td>${esc(x.title)}<br><span class="mut">${esc(x.asin)}</span></td><td>${esc(x.available)}</td><td>${esc(x.inbound)}</td><td>${esc(x.reserved)}</td></tr>`).join('')}</table></div>`},
 Stock(){return `<div class="card scroll"><h2>Cost per unit</h2><p class="mut">Includes supplier delivery and order fees. Excludes shipping to Amazon and Amazon fees.</p><table><tr><th>Product</th><th>Units</th><th>Each</th><th>Status</th></tr>${db.orders.flatMap(o=>o.items.map(i=>`<tr><td>${i.asin?`<a target="_blank" rel="noopener" href="https://www.amazon.co.uk/dp/${encodeURIComponent(i.asin)}">${esc(i.name)}</a>`:esc(i.name)}</td><td>${i.qty}</td><td>${gbp(each(o,i))}</td><td>${esc(o.status)}</td></tr>`)).join('')}</table></div>`},
-Shipments(){const find=a=>{for(const o of db.orders)for(const i of o.items)if(i.asin===a)return[o,i]};
- return db.shipments.map(s=>{let total=0;const rows=s.items.map(x=>{const m=find(x.asin);const c=m?each(...m):0;total+=c*x.qty;return `<tr><td>${esc(m?m[1].name:x.asin)}<br><span class="mut">${esc(x.asin)} · ${esc(x.fnsku)}</span></td><td>${x.qty}</td><td>${m?gbp(c*x.qty):'?'}</td></tr>`}).join('');
- return `<div class="card scroll"><h2>${esc(s.id)}</h2><p class="mut">${esc(s.date)} · ${esc(s.to)} · ${esc(s.box)}<br>${esc(s.status)}</p><table><tr><th>Product</th><th>Units</th><th>Cost</th></tr>${rows}</table><p><b>Stock cost: ${gbp(total)}</b></p></div>`}).join('')},
+Shipments(){const {lots,used}=stock(),open=lots.filter(l=>l.left>0),ready=open.filter(l=>['Delivered','Sent to Amazon'].includes(l.o.status)),waiting=open.filter(l=>!ready.includes(l)).reduce((a,l)=>a+l.left,0);
+ return `<div class="card"><h2>Add a shipment</h2><div class="grid">${[['id','Shipment ID'],['date','Date','date'],['to','Going to'],['box','Boxes'],['status','Status']].map(([k,l,t])=>`<label>${l}<input id="s_${k}" type="${t||'text'}"></label>`).join('')}</div>
+ ${ready.length?`<div class="scroll"><table><tr><th>Stock</th><th>Left</th><th>Units to send</th><th>FNSKU</th></tr>${ready.map(l=>`<tr data-lot="${esc(l.o.id)}" data-pos="${l.pos}"><td>${esc(l.i.name)}<br><span class="mut">${esc(l.o.shop)}, ${esc(l.o.date)} · ${gbp(each(l.o,l.i))} each</span></td><td>${l.left}</td><td><input data-f="qty" inputmode="numeric" aria-label="Units to send"></td><td><input data-f="fnsku" aria-label="FNSKU"></td></tr>`).join('')}</table></div>`:'<p class="mut">No delivered stock left to send.</p>'}
+ ${waiting?`<p class="mut">Units in orders not marked Delivered yet: ${waiting}. To send them, change the order status in Orders.</p>`:''}
+ <p><button class="main" id="ship">Add shipment</button></p></div>`+
+ [...db.shipments].sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{let total=0,missing=0;const rows=s.items.map(x=>{const parts=used.get(x),cost=parts.reduce((a,p)=>a+each(p.l.o,p.l.i)*p.q,0),short=x.qty-parts.reduce((a,p)=>a+p.q,0),i=parts[0]&&parts[0].l.i;total+=cost;missing+=short;
+  return `<tr><td>${esc(i?i.name:x.name||x.asin||'Unknown product')}<br><span class="mut">${[i&&i.asin||x.asin||'No ASIN',x.fnsku].filter(Boolean).map(esc).join(' · ')}</span>${parts.map(p=>`<br><span class="mut">${p.q} at ${gbp(each(p.l.o,p.l.i))} from ${esc(p.l.o.shop)}, ${esc(p.l.o.date)}</span>`).join('')}</td><td>${x.qty}</td><td>${parts.length?gbp(cost):'?'}</td></tr>`}).join('');
+ return `<div class="card scroll"><h2>${esc(s.id)}</h2><p class="mut">${[s.date,s.to,s.box].filter(Boolean).map(esc).join(' · ')}</p><label>Status<input data-shipstatus="${esc(s.id)}" value="${esc(s.status)}"></label><table><tr><th>Product</th><th>Units</th><th>Cost</th></tr>${rows}</table><p><b>Stock cost: ${gbp(total)}</b>${missing?` <span class="warn">plus ${missing} units with no matching order</span>`:''}</p><button data-delship="${esc(s.id)}">Delete</button></div>`}).join('')},
 'Deal check'(){return `<div class="card"><h2>Deal check</h2><div class="grid">${[['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'?'text':'decimal'}"></label>`).join('')}</div>
  <p><label><input type="checkbox" id="d_vat" checked style="width:auto"> Add 20% VAT to Amazon fees (for sellers who are not VAT registered)</label></p>
  <div id="out" class="mut">Enter the buy price, sale price and FBA fee.</div>
@@ -80,19 +99,38 @@ function readEmail(t){const g=r=>(t.match(r)||[])[1]||'';
  courier:['Royal Mail','Evri','DPD','UPS','DHL','Yodel'].find(c=>new RegExp('\\b'+c+'\\b','i').test(t))||''}}
 document.addEventListener('click',e=>{const b=e.target;
  if(b.dataset.tab){tab=b.dataset.tab;render()}
- if(b.dataset.del&&confirm('Delete this order?')){db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
+ if(b.dataset.del){const {used}=stock(),inShip=db.shipments.filter(s=>s.items.some(x=>used.get(x).some(p=>p.l.o.id===b.dataset.del))).map(s=>s.id);
+  if(!confirm('Delete this order?'+(inShip.length?` Its cost will be lost from shipment ${inShip.join(', ')}.`:'')))return;db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
+ if(b.dataset.delship&&confirm('Delete this shipment? Its units go back to stock left to send.')){db.shipments=db.shipments.filter(s=>s.id!==b.dataset.delship);save();render()}
+ if(b.id==='more')$('#items').insertAdjacentHTML('beforeend',itemRow());
  if(b.id==='read'){const r=readEmail($('#paste').value);for(const k in r)if(r[k])$('#f_'+k).value=r[k]}
- if(b.id==='add'){const v=k=>$('#f_'+k).value.trim(),total=parseFloat(v('total')),qty=parseInt(v('qty'));
+ if(b.id==='add'){const v=k=>$('#f_'+k).value.trim(),total=parseFloat(v('total'));
   const old=db.orders.find(o=>v('ref')&&o.ref===v('ref')&&o.shop===v('shop'));
   if(old&&v('tracking')){old.tracking=v('tracking');old.courier=v('courier')||old.courier;if(old.status==='Ordered')old.status='Dispatched';save();render();return alert('Tracking added to your existing order.')}
-  if(!v('shop')||!v('date')||!v('item')||isNaN(total)||!(qty>0))return alert('Fill in shop, date, total, item and quantity.');
+  const rows=[...document.querySelectorAll('[data-item]')].map(r=>{const f=k=>r.querySelector(`[data-f=${k}]`).value.trim();return{name:f('name'),asin:cleanAsin(f('asin')),qty:Number(f('qty')),line:f('line')}}).filter(r=>r.name||r.asin||r.qty||r.line);
+  if(!v('shop')||!v('date')||isNaN(total)||!rows.length||rows.some(r=>!r.name||!Number.isInteger(r.qty)||r.qty<1))return alert('Fill in shop, date, total, and an item and whole quantity for each product.');
+  if(rows.some(r=>badAsin(r.asin)))return alert('An ASIN is 10 letters and numbers. Check it or leave it blank.');
+  if(rows.length>1&&rows.some(r=>r.line===''))return alert('Enter the price paid for each product.');
+  if(total<0||rows.some(r=>Number(r.line)<0))return alert('Prices cannot be negative.');
   if(v('ref')&&db.orders.some(o=>o.ref===v('ref')&&o.shop===v('shop')))return alert('That order is already listed.');
-  db.orders.push({id:'o'+Date.now(),shop:v('shop'),ref:v('ref'),date:v('date'),total,status:v('tracking')?'Dispatched':'Ordered',courier:v('courier'),tracking:v('tracking'),note:'',items:[{name:v('item'),qty,line:total}]});save();render()}
+  db.orders.push({id:'o'+Date.now(),shop:v('shop'),ref:v('ref'),date:v('date'),total,status:v('tracking')?'Dispatched':'Ordered',courier:v('courier'),tracking:v('tracking'),note:'',items:rows.map(r=>({name:r.name,qty:r.qty,line:r.line===''?total:Number(r.line),asin:r.asin}))});save();render()}
+ if(b.id==='ship'){const v=k=>$('#s_'+k).value.trim(),{lots}=stock(),items=[];
+  if(!v('id')||!v('date'))return alert('Fill in the shipment ID and date.');
+  if(db.shipments.some(s=>s.id===v('id')))return alert('That shipment is already listed.');
+  for(const r of document.querySelectorAll('[data-lot]')){const f=k=>r.querySelector(`[data-f=${k}]`).value.trim(),qty=Number(f('qty')),l=lots.find(l=>l.o.id===r.dataset.lot&&l.pos===Number(r.dataset.pos));
+   if(qty===0)continue;
+   if(!Number.isInteger(qty)||qty<0||qty>l.left)return alert(`Units to send for ${l.i.name} must be a whole number up to ${l.left}.`);
+   items.push({order:l.o.id,pos:l.pos,name:l.i.name,asin:l.i.asin||'',fnsku:f('fnsku').toUpperCase(),qty})}
+  if(!items.length)return alert('Enter the units to send for at least one product.');
+  db.shipments.push({id:v('id'),date:v('date'),to:v('to'),box:v('box'),status:v('status'),items});save();render()}
  if(b.id==='sas'){const q=new URLSearchParams({'SasLookup[search_term]':$('#d_code').value.trim()});if($('#d_buy').value)q.set('sas_cost_price',$('#d_buy').value);if($('#d_sell').value)q.set('sas_sale_price',$('#d_sell').value);window.open('https://sas.selleramp.com/sas/lookup?'+q,'_blank','noopener')}
  if(b.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='fba-hub-backup.json';a.click()}});
 document.addEventListener('input',e=>{if(e.target.id.startsWith('d_'))calc()});
 document.addEventListener('change',e=>{const t=e.target,id=t.dataset.status||t.dataset.track;
  if(id){const o=db.orders.find(o=>o.id===id);if(t.dataset.status)o.status=t.value;else o.tracking=t.value.trim();save();render()}
+ // these save without redrawing, so a half-filled form on the same tab is kept
+ if(t.dataset.asin){const i=db.orders.find(o=>o.id===t.dataset.asin).items[t.dataset.pos],a=cleanAsin(t.value);if(badAsin(a)){t.value=i.asin||'';return alert('An ASIN is 10 letters and numbers.')}i.asin=t.value=a;save()}
+ if(t.dataset.shipstatus){db.shipments.find(s=>s.id===t.dataset.shipstatus).status=t.value.trim();save()}
  if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
 render();
 </script></body></html>
