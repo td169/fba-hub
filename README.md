@@ -5,9 +5,16 @@ Open `index.html` in your browser (double-click it).
 - `index.html`: the app
 - `my-data.js`: your starting records. Private; `.gitignore` keeps it out of git. Do not drag it into a GitHub upload.
 
-Changes you make are saved in that browser only. Use Home > Download backup.
+- `supabase.js`: the official Supabase library, version 2.121.0
+- `supabase-setup.sql`: creates the online records table and its access rules
 
-Not built yet: automatic Gmail reading, screenshot reading, Amazon fee lookup, online sync.
+Changes you make are saved in that browser only, unless online records are turned on. Use Home > Download backup either way.
+
+## Online records
+
+Set `SUPA_URL` and `SUPA_KEY` near the top of the script in `index.html` to the Supabase project URL and publishable key. The app then asks for a login and keeps records in Supabase. Both values are safe to publish because the rules in `supabase-setup.sql` protect the data. Never use a secret or service_role key.
+
+Not built yet: automatic Gmail reading, screenshot reading, Amazon fee lookup.
 
 ## Amazon tab
 

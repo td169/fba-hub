@@ -17,19 +17,38 @@ input,select,textarea{font:inherit;width:100%;padding:7px;border:1px solid var(-
 .line{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0}.line input{width:130px;flex:none}
 .big{font-size:24px;font-weight:600}a{color:var(--acc)}
 </style></head><body><main>
-<h1>FBA Hub</h1><nav id="nav"></nav><div id="view"></div>
+<h1>FBA Hub</h1><nav id="nav"></nav><div id="note" role="status"></div><div id="view"></div>
 </main>
 <script src="my-data.js"></script>
 <script src="amazon-data.js"></script>
+<script src="supabase.js"></script>
 <script>
+// Online records. Both values are meant to be public: the rules in supabase-setup.sql are what protect the data.
+// Never put a secret or service_role key here. Leave both blank to keep records in this browser only.
+const SUPA_URL='https://afscvogyvovoyzriiewc.supabase.co',SUPA_KEY='sb_publishable_HvknbAj2XuhcW8l_HyP2Sg_N5P3HqPy';
 const KEY='fbahub-v1', STATUS=['Ordered','Dispatched','Delivered','Sent to Amazon'];
 const seed=window.SEED||{orders:[],shipments:[],reminders:[]};
-let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-db=db||JSON.parse(JSON.stringify(seed));
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save in this browser. Use Download backup.')}}
+const local=()=>{let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}return d||JSON.parse(JSON.stringify(seed))};
+const cloud=SUPA_URL?supabase.createClient(SUPA_URL,SUPA_KEY):null;
+// gate is the screen shown instead of the tabs until records are loaded. ver is the saved version this page last saw
+let db=cloud?null:local(),gate=cloud?'wait':'',ver=0,dirty=false,busy=false,typed=false;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gbp=n=>(n<0?'-£':'£')+Math.abs(n).toFixed(2);
+const note=(t,id,label)=>{$('#note').innerHTML=t?`<p class="${id?'card warn':'mut'}">${esc(t)}${id?` <button id="${id}">${label}</button>`:''}</p>`:''};
+const why=e=>/fetch|network|load failed/i.test(e.message)?'Could not reach the database. Check your connection. If you have not used it for a week, Supabase may have paused it: restore it in your Supabase dashboard.':e.message;
+function save(){if(cloud){dirty=true;push();return}
+ try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save in this browser. Use Download backup.')}}
+// a save only goes through if nobody saved since this page loaded, so an old tab cannot overwrite newer records
+async function push(){if(busy)return;busy=true;
+ while(dirty){dirty=false;note('Saving…');const {data,error}=await cloud.from('hub').update({data:db,version:ver+1}).eq('version',ver).select('version');
+  if(error||!data.length){dirty=true;busy=false;return error?note('Not saved. '+why(error),'retry','Try again'):note('Not saved, because these records were changed on another device. Loading the latest will drop your last change here.','reload','Load latest')}
+  ver=data[0].version}
+ busy=false;note('Saved')}
+async function load(){const {data,error}=await cloud.from('hub').select('data,version').maybeSingle();
+ if(error){if(gate)gate='failed';note(why(error),'reload','Try again');if(gate)render();return}
+ dirty=false;if(data){db=data.data;ver=data.version;gate=''}else gate='first';note('');render()}
+async function create(d){const {error}=await cloud.from('hub').insert({data:d,version:1});if(error&&error.code!=='23505')return note('Not saved. '+why(error));load()}
 const units=o=>o.items.reduce((a,i)=>a+i.qty,0);
 // delivery and other order fees are shared across items in proportion to line price
 const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(o.total/sum)/i.qty:o.total/units(o)};
@@ -55,7 +74,7 @@ Home(){const spend=db.orders.reduce((a,o)=>a+o.total,0),sent=db.shipments.reduce
  return `<div class="grid"><div class="card"><div class="mut">Spent on stock</div><div class="big">${gbp(spend)}</div></div><div class="card"><div class="mut">Units in shipments</div><div class="big">${sent}</div></div></div>
  <div class="card"><h2>Orders to chase</h2>${flags().map(x=>`<p class="warn">${esc(x)}</p>`).join('')||'<p class="mut">Nothing</p>'}</div>
  <div class="card"><h2>Company reminders</h2><ul>${(db.reminders||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
- <div class="card"><h2>Backup</h2><p class="mut">Your changes are saved in this browser only. Download a backup now and then.</p><button id="exp">Download backup</button> <label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label></div>`},
+ <div class="card"><h2>Backup</h2><p class="mut">${cloud?'Your records are saved in your Supabase database. The free plan keeps no backups, so download one regularly.':'Your changes are saved in this browser only. Download a backup now and then.'}</p><button id="exp">Download backup</button> <label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label>${cloud?' <button id="signout">Sign out</button>':''}</div>`},
 Orders(){return `<div class="card"><h2>Add an order</h2><p class="mut">Paste the order email text to fill in what can be found, then check it.</p>
  <textarea id="paste" rows="3"></textarea><p><button id="read">Read email</button></p>
  <div class="grid">${[['shop','Shop'],['ref','Order number'],['date','Order date','date'],['total','Total paid £','number'],['courier','Courier'],['tracking','Tracking number']].map(([k,l,t])=>`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>
@@ -85,7 +104,11 @@ Shipments(){const {lots,used}=stock(),open=lots.filter(l=>l.left>0),ready=open.f
  <p><button class="main" id="sas">Open in SellerAmp</button></p><p class="mut">This is an estimate from the fees you type. It leaves out storage, returns and other charges. Check SellerAmp before buying.</p></div>`}
 };
 let tab='Home';
-function render(){$('#nav').innerHTML=Object.keys(views).map(k=>`<button class="${k===tab?'on':''}" data-tab="${k}">${k}</button>`).join('');$('#view').innerHTML=views[tab]()}
+const gates={wait:()=>'<p class="mut">Loading…</p>',failed:()=>'',
+login:()=>`<form class="card" id="login"><h2>Sign in</h2><div class="grid"><label>Email<input id="l_email" type="email" autocomplete="username" required></label><label>Password<input id="l_pass" type="password" autocomplete="current-password" required></label></div><button class="main">Sign in</button></form>`,
+first(){const d=local(),any=d.orders.length||d.shipments.length;return `<div class="card"><h2>No online records yet</h2><p class="mut">${any?`This browser has ${d.orders.length} orders and ${d.shipments.length} shipments. Copy them to your online records?`:'This browser has no records to copy. Restore a backup, or open the app on the computer that has your records and sign in there.'}</p>
+ ${any?'<button class="main" id="upload">Copy these records online</button> ':''}<label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label> <button id="empty">Start empty</button> <button id="signout">Sign out</button></div>`}};
+function render(){typed=false;$('#nav').innerHTML=gate?'':Object.keys(views).map(k=>`<button class="${k===tab?'on':''}" data-tab="${k}">${k}</button>`).join('');$('#view').innerHTML=gate?gates[gate]():views[tab]()}
 function calc(){const n=k=>parseFloat($('#d_'+k).value);const [buy,sell,ref,fba,ship,roi]=['buy','sell','ref','fba','ship','roi'].map(n);
  if([buy,sell,ref,fba,ship].some(isNaN)){$('#out').textContent='Enter the buy price, sale price and FBA fee.';return}
  const fees=(sell*ref/100+fba)*($('#d_vat').checked?1.2:1),profit=sell-fees-ship-buy;
@@ -98,6 +121,11 @@ function readEmail(t){const g=r=>(t.match(r)||[])[1]||'';
  tracking:g(/tracking\s*(?:number|no\.?)\s*(?:is)?\s*:?\s*([A-Z0-9]*\d{6,}[A-Z0-9]*)/i),
  courier:['Royal Mail','Evri','DPD','UPS','DHL','Yodel'].find(c=>new RegExp('\\b'+c+'\\b','i').test(t))||''}}
 document.addEventListener('click',e=>{const b=e.target;
+ if(b.id==='retry')push();
+ if(b.id==='reload')load();
+ if(b.id==='upload')create(local());
+ if(b.id==='empty')create({orders:[],shipments:[],reminders:[]});
+ if(b.id==='signout'&&(!(dirty||busy)||confirm('Your last change is not saved. Sign out anyway?')))cloud.auth.signOut({scope:'local'});
  if(b.dataset.tab){tab=b.dataset.tab;render()}
  if(b.dataset.del){const {used}=stock(),inShip=db.shipments.filter(s=>s.items.some(x=>used.get(x).some(p=>p.l.o.id===b.dataset.del))).map(s=>s.id);
   if(!confirm('Delete this order?'+(inShip.length?` Its cost will be lost from shipment ${inShip.join(', ')}.`:'')))return;db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
@@ -125,12 +153,24 @@ document.addEventListener('click',e=>{const b=e.target;
   db.shipments.push({id:v('id'),date:v('date'),to:v('to'),box:v('box'),status:v('status'),items});save();render()}
  if(b.id==='sas'){const q=new URLSearchParams({'SasLookup[search_term]':$('#d_code').value.trim()});if($('#d_buy').value)q.set('sas_cost_price',$('#d_buy').value);if($('#d_sell').value)q.set('sas_sale_price',$('#d_sell').value);window.open('https://sas.selleramp.com/sas/lookup?'+q,'_blank','noopener')}
  if(b.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='fba-hub-backup.json';a.click()}});
-document.addEventListener('input',e=>{if(e.target.id.startsWith('d_'))calc()});
+document.addEventListener('input',e=>{typed=true;if(e.target.id.startsWith('d_'))calc()});
 document.addEventListener('change',e=>{const t=e.target,id=t.dataset.status||t.dataset.track;
  if(id){const o=db.orders.find(o=>o.id===id);if(t.dataset.status)o.status=t.value;else o.tracking=t.value.trim();save();render()}
  // these save without redrawing, so a half-filled form on the same tab is kept
  if(t.dataset.asin){const i=db.orders.find(o=>o.id===t.dataset.asin).items[t.dataset.pos],a=cleanAsin(t.value);if(badAsin(a)){t.value=i.asin||'';return alert('An ASIN is 10 letters and numbers.')}i.asin=t.value=a;save()}
  if(t.dataset.shipstatus){db.shipments.find(s=>s.id===t.dataset.shipstatus).status=t.value.trim();save()}
- if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
+ if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;if(gate)return create(d);db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
+document.addEventListener('submit',async e=>{e.preventDefault();if(e.target.id!=='login')return;note('Signing in…');
+ const {error}=await cloud.auth.signInWithPassword({email:$('#l_email').value.trim(),password:$('#l_pass').value});
+ if(error)return note(error.code==='invalid_credentials'?'Wrong email or password.':why(error));gate='wait';render();load()});
 render();
+if(cloud){
+ cloud.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){db=null;dirty=false;ver=0;tab='Home';gate='login';note('');render()}});
+ cloud.auth.getSession().then(({data})=>{if(data.session)load();else{gate='login';render()}});
+ // pick up changes made on another device when this page is looked at again
+ document.addEventListener('visibilitychange',async()=>{if(document.hidden||gate||dirty||busy)return;
+  const {data}=await cloud.from('hub').select('version').maybeSingle();
+  if(!data||data.version<=ver||gate||dirty||busy)return;
+  typed?note('These records were changed on another device.','reload','Load latest'):load()});
+ window.addEventListener('beforeunload',e=>{if(dirty||busy)e.preventDefault()})}
 </script></body></html>
