@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FBA Hub</title>
+<style>
+:root{--bg:#f5f5f2;--card:#fff;--ink:#1c1c1a;--mut:#6b6b66;--line:#e2e2dc;--acc:#0b6e4f;--warn:#a85b00}
+@media(prefers-color-scheme:dark){:root{--bg:#151513;--card:#1f1f1c;--ink:#ecece6;--mut:#9d9d95;--line:#33332e;--acc:#4cc79c;--warn:#f0a94a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}h1{margin:4px 0 12px;font-size:22px}h2{font-size:17px;margin:0 0 8px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button.on,button.main{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.mut{color:var(--mut)}.warn{color:var(--warn)}
+input,select,textarea{font:inherit;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}label{font-size:13px;color:var(--mut)}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.big{font-size:24px;font-weight:600}a{color:var(--acc)}
+</style></head><body><main>
+<h1>FBA Hub</h1><nav id="nav"></nav><div id="view"></div>
+</main>
+<script src="my-data.js"></script>
+<script src="amazon-data.js"></script>
+<script>
+const KEY='fbahub-v1', STATUS=['Ordered','Dispatched','Delivered','Sent to Amazon'];
+const seed=window.SEED||{orders:[],shipments:[],reminders:[]};
+let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+db=db||JSON.parse(JSON.stringify(seed));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save in this browser. Use Download backup.')}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp=n=>(n<0?'-£':'£')+Math.abs(n).toFixed(2);
+const units=o=>o.items.reduce((a,i)=>a+i.qty,0);
+// delivery and other order fees are shared across items in proportion to line price
+const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(o.total/sum)/i.qty:o.total/units(o)};
+function track(o){const t=encodeURIComponent(o.tracking);if(!t)return'<span class="mut">No tracking</span>';
+ const u=o.courier==='Royal Mail'?'https://www.royalmail.com/track-your-item#/tracking-results/'+t:o.courier==='Evri'?'https://www.evri.com/track/parcel/'+t:'https://www.google.com/search?q='+t;
+ return `${esc(o.courier)} <a href="${u}" target="_blank" rel="noopener">${esc(o.tracking)}</a>`}
+function flags(){const f=[];db.orders.forEach(o=>{const age=(Date.now()-new Date(o.date))/864e5;
+ if(o.status==='Ordered'&&age>5)f.push(`${o.shop} ${o.ref} (${gbp(o.total)}): no dispatch recorded`);
+ if(o.status==='Dispatched'&&age>10)f.push(`${o.shop} ${o.ref}: not marked as delivered`)});return f}
+const views={
+Home(){const spend=db.orders.reduce((a,o)=>a+o.total,0),sent=db.shipments.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
+ return `<div class="grid"><div class="card"><div class="mut">Spent on stock</div><div class="big">${gbp(spend)}</div></div><div class="card"><div class="mut">Units in shipments</div><div class="big">${sent}</div></div></div>
+ <div class="card"><h2>Orders to chase</h2>${flags().map(x=>`<p class="warn">${esc(x)}</p>`).join('')||'<p class="mut">Nothing</p>'}</div>
+ <div class="card"><h2>Company reminders</h2><ul>${(db.reminders||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+ <div class="card"><h2>Backup</h2><p class="mut">Your changes are saved in this browser only. Download a backup now and then.</p><button id="exp">Download backup</button> <label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label></div>`},
+Orders(){return `<div class="card"><h2>Add an order</h2><p class="mut">Paste the order email text to fill in what can be found, then check it.</p>
+ <textarea id="paste" rows="3"></textarea><p><button id="read">Read email</button></p>
+ <div class="grid">${[['shop','Shop'],['ref','Order number'],['date','Order date','date'],['total','Total paid £','number'],['item','Item'],['qty','Quantity','number'],['courier','Courier'],['tracking','Tracking number']].map(([k,l,t])=>`<label>${l}<input id="f_${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>
+ <button class="main" id="add">Add order</button></div>`+
+ [...db.orders].sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<div class="card"><h2>${esc(o.shop)} <span class="mut">${esc(o.ref)}</span></h2>
+ <div class="mut">${esc(o.date)} · ${gbp(o.total)}</div>${o.items.map(i=>`<div>${i.qty} × ${esc(i.name)}</div>`).join('')}
+ <p>${track(o)}</p>${o.note?`<p class="warn">${esc(o.note)}</p>`:''}
+ <div class="grid"><select data-status="${esc(o.id)}">${STATUS.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
+ <input data-track="${esc(o.id)}" value="${esc(o.tracking)}" placeholder="Tracking number"></div><button data-del="${esc(o.id)}">Delete</button></div>`).join('')},
+Amazon(){const a=window.AMAZON;if(!a)return '<div class="card"><h2>Amazon</h2><p class="mut">No Amazon data yet. Once your keys are set up, ask Claude Code: "Update amazon-data.js for FBA Hub, following the README."</p></div>';
+ return `<div class="card mut">Last updated ${esc(a.updated)}</div><div class="grid"><div class="card"><div class="mut">Units sold, last ${esc(a.days)} days</div><div class="big">${esc(a.sales.units)}</div></div><div class="card"><div class="mut">Sales, last ${esc(a.days)} days</div><div class="big">${gbp(Number(a.sales.revenue))}</div></div></div>
+ <div class="card scroll"><h2>FBA stock</h2><table><tr><th>Product</th><th>Available</th><th>Inbound</th><th>Reserved</th></tr>${a.stock.map(x=>`<tr><td>${esc(x.title)}<br><span class="mut">${esc(x.asin)}</span></td><td>${esc(x.available)}</td><td>${esc(x.inbound)}</td><td>${esc(x.reserved)}</td></tr>`).join('')}</table></div>`},
+Stock(){return `<div class="card scroll"><h2>Cost per unit</h2><p class="mut">Includes supplier delivery and order fees. Excludes shipping to Amazon and Amazon fees.</p><table><tr><th>Product</th><th>Units</th><th>Each</th><th>Status</th></tr>${db.orders.flatMap(o=>o.items.map(i=>`<tr><td>${i.asin?`<a target="_blank" rel="noopener" href="https://www.amazon.co.uk/dp/${encodeURIComponent(i.asin)}">${esc(i.name)}</a>`:esc(i.name)}</td><td>${i.qty}</td><td>${gbp(each(o,i))}</td><td>${esc(o.status)}</td></tr>`)).join('')}</table></div>`},
+Shipments(){const find=a=>{for(const o of db.orders)for(const i of o.items)if(i.asin===a)return[o,i]};
+ return db.shipments.map(s=>{let total=0;const rows=s.items.map(x=>{const m=find(x.asin);const c=m?each(...m):0;total+=c*x.qty;return `<tr><td>${esc(m?m[1].name:x.asin)}<br><span class="mut">${esc(x.asin)} · ${esc(x.fnsku)}</span></td><td>${x.qty}</td><td>${m?gbp(c*x.qty):'?'}</td></tr>`}).join('');
+ return `<div class="card scroll"><h2>${esc(s.id)}</h2><p class="mut">${esc(s.date)} · ${esc(s.to)} · ${esc(s.box)}<br>${esc(s.status)}</p><table><tr><th>Product</th><th>Units</th><th>Cost</th></tr>${rows}</table><p><b>Stock cost: ${gbp(total)}</b></p></div>`}).join('')},
+'Deal check'(){return `<div class="card"><h2>Deal check</h2><div class="grid">${[['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'?'text':'decimal'}"></label>`).join('')}</div>
+ <p><label><input type="checkbox" id="d_vat" checked style="width:auto"> Add 20% VAT to Amazon fees (for sellers who are not VAT registered)</label></p>
+ <div id="out" class="mut">Enter the buy price, sale price and FBA fee.</div>
+ <p><button class="main" id="sas">Open in SellerAmp</button></p><p class="mut">This is an estimate from the fees you type. It leaves out storage, returns and other charges. Check SellerAmp before buying.</p></div>`}
+};
+let tab='Home';
+function render(){$('#nav').innerHTML=Object.keys(views).map(k=>`<button class="${k===tab?'on':''}" data-tab="${k}">${k}</button>`).join('');$('#view').innerHTML=views[tab]()}
+function calc(){const n=k=>parseFloat($('#d_'+k).value);const [buy,sell,ref,fba,ship,roi]=['buy','sell','ref','fba','ship','roi'].map(n);
+ if([buy,sell,ref,fba,ship].some(isNaN)){$('#out').textContent='Enter the buy price, sale price and FBA fee.';return}
+ const fees=(sell*ref/100+fba)*($('#d_vat').checked?1.2:1),profit=sell-fees-ship-buy;
+ $('#out').innerHTML=`<div class="big ${profit<0?'warn':''}">${gbp(profit)} profit</div><div>ROI ${buy>0?(profit/buy*100).toFixed(0)+'%':'n/a'} · Amazon fees ${gbp(fees)}${isNaN(roi)?'':` · Max buy price ${gbp(Math.max(0,(sell-fees-ship)/(1+roi/100)))}`}</div>`}
+function readEmail(t){const g=r=>(t.match(r)||[])[1]||'';
+ const shops=['Home Bargains','Beauty Outlet','The Body Shop','Notino','LEGO','B&M','Argos','Boots','Superdrug','Smyths'];
+ return{shop:shops.find(s=>t.toLowerCase().includes(s.toLowerCase()))||'',
+ ref:g(/order\s*(?:number|no\.?|id|#)?\s*[:#]\s*([A-Z0-9-]*\d[A-Z0-9-]*)/i)||g(/order\s+([A-Z0-9-]*\d{5,}[A-Z0-9-]*)/i),
+ total:g(/(?<!sub)(?<!sub-)\btotal(?:\s+price)?(?:\s+including\s+vat)?\s*:?\s*£\s*([\d,]+\.\d{2})/i).replace(/,/g,''),
+ tracking:g(/tracking\s*(?:number|no\.?)\s*(?:is)?\s*:?\s*([A-Z0-9]*\d{6,}[A-Z0-9]*)/i),
+ courier:['Royal Mail','Evri','DPD','UPS','DHL','Yodel'].find(c=>new RegExp('\\b'+c+'\\b','i').test(t))||''}}
+document.addEventListener('click',e=>{const b=e.target;
+ if(b.dataset.tab){tab=b.dataset.tab;render()}
+ if(b.dataset.del&&confirm('Delete this order?')){db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
+ if(b.id==='read'){const r=readEmail($('#paste').value);for(const k in r)if(r[k])$('#f_'+k).value=r[k]}
+ if(b.id==='add'){const v=k=>$('#f_'+k).value.trim(),total=parseFloat(v('total')),qty=parseInt(v('qty'));
+  const old=db.orders.find(o=>v('ref')&&o.ref===v('ref')&&o.shop===v('shop'));
+  if(old&&v('tracking')){old.tracking=v('tracking');old.courier=v('courier')||old.courier;if(old.status==='Ordered')old.status='Dispatched';save();render();return alert('Tracking added to your existing order.')}
+  if(!v('shop')||!v('date')||!v('item')||isNaN(total)||!(qty>0))return alert('Fill in shop, date, total, item and quantity.');
+  if(v('ref')&&db.orders.some(o=>o.ref===v('ref')&&o.shop===v('shop')))return alert('That order is already listed.');
+  db.orders.push({id:'o'+Date.now(),shop:v('shop'),ref:v('ref'),date:v('date'),total,status:v('tracking')?'Dispatched':'Ordered',courier:v('courier'),tracking:v('tracking'),note:'',items:[{name:v('item'),qty,line:total}]});save();render()}
+ if(b.id==='sas'){const q=new URLSearchParams({'SasLookup[search_term]':$('#d_code').value.trim()});if($('#d_buy').value)q.set('sas_cost_price',$('#d_buy').value);if($('#d_sell').value)q.set('sas_sale_price',$('#d_sell').value);window.open('https://sas.selleramp.com/sas/lookup?'+q,'_blank','noopener')}
+ if(b.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='fba-hub-backup.json';a.click()}});
+document.addEventListener('input',e=>{if(e.target.id.startsWith('d_'))calc()});
+document.addEventListener('change',e=>{const t=e.target,id=t.dataset.status||t.dataset.track;
+ if(id){const o=db.orders.find(o=>o.id===id);if(t.dataset.status)o.status=t.value;else o.tracking=t.value.trim();save();render()}
+ if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
+render();
+</script></body></html>
