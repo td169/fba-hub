@@ -34,14 +34,15 @@ Home > Import reads an `email-import*.json` file. These files hold private recor
   "orders": [ { "shop": "", "ref": "", "date": "YYYY-MM-DD", "total": 0, "refund": 0, "status": "Ordered", "courier": "", "tracking": "", "note": "", "items": [ { "name": "", "qty": 1, "line": 0, "asin": "" } ], "group": "Orders", "tick": true } ],
   "costs": [ { "id": "", "name": "", "type": "Subscription", "amount": 0, "date": "YYYY-MM-DD", "every": "month", "until": "", "note": "", "group": "Costs", "tick": true } ],
   "statements": [ { "id": "amz-YYYY-MM-DD", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "sales": 0, "refunds": 0, "fees": 0 } ],
+  "sales": [ { "id": "Amazon order number", "date": "YYYY-MM-DD", "asin": "", "name": "", "qty": 1, "total": 0 } ],
   "replaces": [] }
 ```
 
-`every` is `month`, `year` or empty for a one-off. `statements` are Amazon settlement periods, with every amount written as a positive number. Fees count as spending from the `from` date. `replaces` lists the `id` of any cost those fees already include, such as Amazon charging your card, so it is taken out when the statements are added.
+`every` is `month`, `year` or empty for a one-off. `statements` are Amazon settlement periods, with every amount written as a positive number. Fees count as spending from the `from` date. `replaces` lists the `id` of any cost those fees already include, such as Amazon charging your card, so it is taken out when the statements are added. `sales` are Amazon orders, matched on order number; leave buyer names and addresses out.
 
 ## Amazon tab
 
-The tab shows the statements you have imported. It can also show live stock and sales from `amazon-data.js`, which does not exist until you create it. Ask Claude Code to fetch the data with the `amazon-sp` tools and write the file in this shape (sales in GBP):
+The tab shows the statements you have imported, and units sent and sold for each product. It can also show live stock and sales from `amazon-data.js`, which does not exist until you create it. Ask Claude Code to fetch the data with the `amazon-sp` tools and write the file in this shape (sales in GBP):
 
 ```js
 window.AMAZON = {
