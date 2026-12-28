@@ -26,12 +26,14 @@ input,select,textarea{font:inherit;width:100%;padding:7px;border:1px solid var(-
 // Online records. Both values are meant to be public: the rules in supabase-setup.sql are what protect the data.
 // Never put a secret or service_role key here. Leave both blank to keep records in this browser only.
 const SUPA_URL='https://afscvogyvovoyzriiewc.supabase.co',SUPA_KEY='sb_publishable_HvknbAj2XuhcW8l_HyP2Sg_N5P3HqPy';
-const KEY='fbahub-v1', STATUS=['Ordered','Dispatched','Delivered','Sent to Amazon'];
+const KEY='fbahub-v1', STATUS=['Ordered','Dispatched','Delivered','Sent to Amazon','Returned','Cancelled'];
 const seed=window.SEED||{orders:[],shipments:[],reminders:[]};
-const local=()=>{let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}return d||JSON.parse(JSON.stringify(seed))};
+// older records have no costs list
+const fix=d=>{d.costs=d.costs||[];d.reminders=d.reminders||[];return d};
+const local=()=>{let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}return fix(d||JSON.parse(JSON.stringify(seed)))};
 const cloud=SUPA_URL?supabase.createClient(SUPA_URL,SUPA_KEY):null;
 // gate is the screen shown instead of the tabs until records are loaded. ver is the saved version this page last saw
-let db=cloud?null:local(),gate=cloud?'wait':'',ver=0,dirty=false,busy=false,typed=false;
+let db=cloud?null:local(),gate=cloud?'wait':'',ver=0,dirty=false,busy=false,typed=false,review=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gbp=n=>(n<0?'-£':'£')+Math.abs(n).toFixed(2);
@@ -47,11 +49,18 @@ async function push(){if(busy)return;busy=true;
  busy=false;note('Saved')}
 async function load(){const {data,error}=await cloud.from('hub').select('data,version').maybeSingle();
  if(error){if(gate)gate='failed';note(why(error),'reload','Try again');if(gate)render();return}
- dirty=false;if(data){db=data.data;ver=data.version;gate=''}else gate='first';note('');render()}
+ dirty=false;if(data){db=fix(data.data);ver=data.version;gate=''}else gate='first';note('');render()}
 async function create(d){const {error}=await cloud.from('hub').insert({data:d,version:1});if(error&&error.code!=='23505')return note('Not saved. '+why(error));load()}
+// goods that went back: not stock, and only what was not refunded counts as spent
+const gone=o=>o.status==='Returned'||o.status==='Cancelled',net=o=>o.total-(o.refund||0);
+// costs: a repeating cost counts one payment on its start date, then one every month or year until it is stopped
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const step=(c,n)=>{const [y,m,d]=c.date.split('-').map(Number),k=m-1+n*(c.every==='year'?12:1),Y=y+Math.floor(k/12),M=k%12+1;return `${Y}-${String(M).padStart(2,'0')}-${String(Math.min(d,new Date(Y,M,0).getDate())).padStart(2,'0')}`};
+const times=c=>{if(!c.every)return 1;const end=c.until&&c.until<today()?c.until:today();let n=0;while(step(c,n)<=end)n++;return n};
+const paid=c=>c.amount*times(c),live=c=>c.every&&(!c.until||c.until>today());
 const units=o=>o.items.reduce((a,i)=>a+i.qty,0);
 // delivery and other order fees are shared across items in proportion to line price
-const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(o.total/sum)/i.qty:o.total/units(o)};
+const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(net(o)/sum)/i.qty:net(o)/units(o)};
 // each order line is a batch of stock with its own cost. Shipments use the batch they were picked from;
 // older records that have no batch use the earliest order with that ASIN, bought on or before the shipment date
 function stock(){const lots=db.orders.flatMap(o=>o.items.map((i,pos)=>({o,i,pos,left:i.qty}))).sort((a,b)=>a.o.date.localeCompare(b.o.date)),used=new Map();
@@ -59,7 +68,7 @@ function stock(){const lots=db.orders.flatMap(o=>o.items.map((i,pos)=>({o,i,pos,
  const rows=[...db.shipments].sort((a,b)=>a.date.localeCompare(b.date)).flatMap(s=>s.items.map(x=>({x,date:s.date})));
  rows.forEach(({x})=>{used.set(x,[]);const l=x.order&&lots.find(l=>l.o.id===x.order&&l.pos===x.pos);if(l)take(x,l,x.qty)});
  rows.forEach(({x,date})=>{if(x.order||!x.asin)return;let need=x.qty;
-  for(const l of lots)if(need>0&&l.left>0&&l.i.asin===x.asin&&l.o.date<=date){const q=Math.min(need,l.left);take(x,l,q);need-=q}});
+  for(const l of lots)if(need>0&&l.left>0&&!gone(l.o)&&l.i.asin===x.asin&&l.o.date<=date){const q=Math.min(need,l.left);take(x,l,q);need-=q}});
  return{lots,used}}
 const cleanAsin=t=>t.trim().toUpperCase(),badAsin=a=>a&&!/^[A-Z0-9]{10}$/.test(a);
 const itemRow=()=>`<div class="grid" data-item>${[['name','Item'],['asin','ASIN (optional)'],['qty','Quantity','number'],['line','Price for all units £','number']].map(([k,l,t])=>`<label>${l}<input data-f="${k}" type="${t||'text'}" step="any"></label>`).join('')}</div>`;
@@ -68,12 +77,14 @@ function track(o){const t=encodeURIComponent(o.tracking);if(!t)return'<span clas
  return `${esc(o.courier)} <a href="${u}" target="_blank" rel="noopener">${esc(o.tracking)}</a>`}
 function flags(){const f=[];db.orders.forEach(o=>{const age=(Date.now()-new Date(o.date))/864e5;
  if(o.status==='Ordered'&&age>5)f.push(`${o.shop} ${o.ref} (${gbp(o.total)}): no dispatch recorded`);
- if(o.status==='Dispatched'&&age>10)f.push(`${o.shop} ${o.ref}: not marked as delivered`)});return f}
+ if(o.status==='Dispatched'&&age>10)f.push(`${o.shop} ${o.ref}: not marked as delivered`);
+ if(o.status==='Returned'&&!o.refund)f.push(`${o.shop} ${o.ref} (${gbp(o.total)}): returned, no refund recorded`)});return f}
 const views={
-Home(){const spend=db.orders.reduce((a,o)=>a+o.total,0),sent=db.shipments.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
- return `<div class="grid"><div class="card"><div class="mut">Spent on stock</div><div class="big">${gbp(spend)}</div></div><div class="card"><div class="mut">Units in shipments</div><div class="big">${sent}</div></div></div>
+Home(){if(review)return reviewView();const spend=db.orders.reduce((a,o)=>a+net(o),0),costs=db.costs.reduce((a,c)=>a+paid(c),0),sent=db.shipments.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
+ return `<div class="grid"><div class="card"><div class="mut">Total spent</div><div class="big">${gbp(spend+costs)}</div></div><div class="card"><div class="mut">Spent on stock, after refunds</div><div class="big">${gbp(spend)}</div></div><div class="card"><div class="mut">Subscriptions and other costs</div><div class="big">${gbp(costs)}</div></div><div class="card"><div class="mut">Units in shipments</div><div class="big">${sent}</div></div></div>
  <div class="card"><h2>Orders to chase</h2>${flags().map(x=>`<p class="warn">${esc(x)}</p>`).join('')||'<p class="mut">Nothing</p>'}</div>
  <div class="card"><h2>Company reminders</h2><ul>${(db.reminders||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+ <div class="card"><h2>Import from email</h2><p class="mut">Choose the import file Claude made from your emails. You can check everything before it is added.</p><label class="btn">Choose import file<input id="mail" type="file" accept=".json" hidden></label></div>
  <div class="card"><h2>Backup</h2><p class="mut">${cloud?'Your records are saved in your Supabase database. The free plan keeps no backups, so download one regularly.':'Your changes are saved in this browser only. Download a backup now and then.'}</p><button id="exp">Download backup</button> <label class="btn">Restore backup<input id="imp" type="file" accept=".json" hidden></label>${cloud?' <button id="signout">Sign out</button>':''}</div>`},
 Orders(){return `<div class="card"><h2>Add an order</h2><p class="mut">Paste the order email text to fill in what can be found, then check it.</p>
  <textarea id="paste" rows="3"></textarea><p><button id="read">Read email</button></p>
@@ -82,15 +93,15 @@ Orders(){return `<div class="card"><h2>Add an order</h2><p class="mut">Paste the
  <div id="items">${itemRow()}</div><p><button id="more">Add another product</button></p>
  <button class="main" id="add">Add order</button></div>`+
  [...db.orders].sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<div class="card"><h2>${esc(o.shop)} <span class="mut">${esc(o.ref)}</span></h2>
- <div class="mut">${esc(o.date)} · ${gbp(o.total)}</div>${o.items.map((i,n)=>`<div class="line"><span>${i.qty} × ${esc(i.name)}</span><input data-asin="${esc(o.id)}" data-pos="${n}" value="${esc(i.asin)}" placeholder="ASIN" aria-label="ASIN for ${esc(i.name)}"></div>`).join('')}
+ <div class="mut">${esc(o.date)} · ${gbp(o.total)}${o.refund?` · ${gbp(o.refund)} refunded`:''}</div>${o.items.map((i,n)=>`<div class="line"><span>${i.qty} × ${esc(i.name)}</span><input data-asin="${esc(o.id)}" data-pos="${n}" value="${esc(i.asin)}" placeholder="ASIN" aria-label="ASIN for ${esc(i.name)}"></div>`).join('')}
  <p>${track(o)}</p>${o.note?`<p class="warn">${esc(o.note)}</p>`:''}
  <div class="grid"><select data-status="${esc(o.id)}">${STATUS.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
- <input data-track="${esc(o.id)}" value="${esc(o.tracking)}" placeholder="Tracking number"></div><button data-del="${esc(o.id)}">Delete</button></div>`).join('')},
+ <input data-track="${esc(o.id)}" value="${esc(o.tracking)}" placeholder="Tracking number">${gone(o)||o.refund?`<input data-refund="${esc(o.id)}" value="${o.refund?Number(o.refund).toFixed(2):''}" inputmode="decimal" placeholder="Refund £" aria-label="Refund £">`:''}</div><button data-del="${esc(o.id)}">Delete</button></div>`).join('')},
 Amazon(){const a=window.AMAZON;if(!a)return '<div class="card"><h2>Amazon</h2><p class="mut">No Amazon data yet. Once your keys are set up, ask Claude Code: "Update amazon-data.js for FBA Hub, following the README."</p></div>';
  return `<div class="card mut">Last updated ${esc(a.updated)}</div><div class="grid"><div class="card"><div class="mut">Units sold, last ${esc(a.days)} days</div><div class="big">${esc(a.sales.units)}</div></div><div class="card"><div class="mut">Sales, last ${esc(a.days)} days</div><div class="big">${gbp(Number(a.sales.revenue))}</div></div></div>
  <div class="card scroll"><h2>FBA stock</h2><table><tr><th>Product</th><th>Available</th><th>Inbound</th><th>Reserved</th></tr>${a.stock.map(x=>`<tr><td>${esc(x.title)}<br><span class="mut">${esc(x.asin)}</span></td><td>${esc(x.available)}</td><td>${esc(x.inbound)}</td><td>${esc(x.reserved)}</td></tr>`).join('')}</table></div>`},
-Stock(){return `<div class="card scroll"><h2>Cost per unit</h2><p class="mut">Includes supplier delivery and order fees. Excludes shipping to Amazon and Amazon fees.</p><table><tr><th>Product</th><th>Units</th><th>Each</th><th>Status</th></tr>${db.orders.flatMap(o=>o.items.map(i=>`<tr><td>${i.asin?`<a target="_blank" rel="noopener" href="https://www.amazon.co.uk/dp/${encodeURIComponent(i.asin)}">${esc(i.name)}</a>`:esc(i.name)}</td><td>${i.qty}</td><td>${gbp(each(o,i))}</td><td>${esc(o.status)}</td></tr>`)).join('')}</table></div>`},
-Shipments(){const {lots,used}=stock(),open=lots.filter(l=>l.left>0),ready=open.filter(l=>['Delivered','Sent to Amazon'].includes(l.o.status)),waiting=open.filter(l=>!ready.includes(l)).reduce((a,l)=>a+l.left,0);
+Stock(){return `<div class="card scroll"><h2>Cost per unit</h2><p class="mut">Includes supplier delivery and order fees. Excludes shipping to Amazon and Amazon fees.</p><table><tr><th>Product</th><th>Units</th><th>Each</th><th>Status</th></tr>${db.orders.filter(o=>!gone(o)).flatMap(o=>o.items.map(i=>`<tr><td>${i.asin?`<a target="_blank" rel="noopener" href="https://www.amazon.co.uk/dp/${encodeURIComponent(i.asin)}">${esc(i.name)}</a>`:esc(i.name)}</td><td>${i.qty}</td><td>${gbp(each(o,i))}</td><td>${esc(o.status)}</td></tr>`)).join('')}</table></div>`},
+Shipments(){const {lots,used}=stock(),open=lots.filter(l=>l.left>0&&!gone(l.o)),ready=open.filter(l=>['Delivered','Sent to Amazon'].includes(l.o.status)),waiting=open.filter(l=>!ready.includes(l)).reduce((a,l)=>a+l.left,0);
  return `<div class="card"><h2>Add a shipment</h2><div class="grid">${[['id','Shipment ID'],['date','Date','date'],['to','Going to'],['box','Boxes'],['status','Status']].map(([k,l,t])=>`<label>${l}<input id="s_${k}" type="${t||'text'}"></label>`).join('')}</div>
  ${ready.length?`<div class="scroll"><table><tr><th>Stock</th><th>Left</th><th>Units to send</th><th>FNSKU</th></tr>${ready.map(l=>`<tr data-lot="${esc(l.o.id)}" data-pos="${l.pos}"><td>${esc(l.i.name)}<br><span class="mut">${esc(l.o.shop)}, ${esc(l.o.date)} · ${gbp(each(l.o,l.i))} each</span></td><td>${l.left}</td><td><input data-f="qty" inputmode="numeric" aria-label="Units to send"></td><td><input data-f="fnsku" aria-label="FNSKU"></td></tr>`).join('')}</table></div>`:'<p class="mut">No delivered stock left to send.</p>'}
  ${waiting?`<p class="mut">Units in orders not marked Delivered yet: ${waiting}. To send them, change the order status in Orders.</p>`:''}
@@ -98,12 +109,32 @@ Shipments(){const {lots,used}=stock(),open=lots.filter(l=>l.left>0),ready=open.f
  [...db.shipments].sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{let total=0,missing=0;const rows=s.items.map(x=>{const parts=used.get(x),cost=parts.reduce((a,p)=>a+each(p.l.o,p.l.i)*p.q,0),short=x.qty-parts.reduce((a,p)=>a+p.q,0),i=parts[0]&&parts[0].l.i;total+=cost;missing+=short;
   return `<tr><td>${esc(i?i.name:x.name||x.asin||'Unknown product')}<br><span class="mut">${[i&&i.asin||x.asin||'No ASIN',x.fnsku].filter(Boolean).map(esc).join(' · ')}</span>${parts.map(p=>`<br><span class="mut">${p.q} at ${gbp(each(p.l.o,p.l.i))} from ${esc(p.l.o.shop)}, ${esc(p.l.o.date)}</span>`).join('')}</td><td>${x.qty}</td><td>${parts.length?gbp(cost):'?'}</td></tr>`}).join('');
  return `<div class="card scroll"><h2>${esc(s.id)}</h2><p class="mut">${[s.date,s.to,s.box].filter(Boolean).map(esc).join(' · ')}</p><label>Status<input data-shipstatus="${esc(s.id)}" value="${esc(s.status)}"></label><table><tr><th>Product</th><th>Units</th><th>Cost</th></tr>${rows}</table><p><b>Stock cost: ${gbp(total)}</b>${missing?` <span class="warn">plus ${missing} units with no matching order</span>`:''}</p><button data-delship="${esc(s.id)}">Delete</button></div>`}).join('')},
+Costs(){const subs=db.costs.filter(live),month=subs.reduce((a,c)=>a+(c.every==='year'?c.amount/12:c.amount),0);
+ return `<div class="grid"><div class="card"><div class="mut">Paid so far</div><div class="big">${gbp(db.costs.reduce((a,c)=>a+paid(c),0))}</div></div><div class="card"><div class="mut">Subscriptions per month</div><div class="big">${gbp(month)}</div></div></div>
+ <div class="card"><h2>Add a cost</h2><p class="mut">Monthly and yearly costs are added up for you until you stop them.</p><div class="grid"><label>What for<input id="c_name"></label><label>Type<select id="c_type"><option>Subscription</option><option>Supplies</option><option>Fees</option><option>Other</option></select></label><label>Amount £<input id="c_amount" inputmode="decimal"></label><label>First paid<input id="c_date" type="date"></label><label>Repeats<select id="c_every"><option value="month">Monthly</option><option value="year">Yearly</option><option value="">One-off</option></select></label></div><button class="main" id="addcost">Add cost</button></div>
+ <div class="card"><h2>Active subscriptions</h2>${subs.map(c=>`<div class="line"><span>${esc(c.name)}<br><span class="mut">${gbp(c.amount)} a ${c.every} · ${c.until?'ends '+esc(c.until):'next '+step(c,times(c))}</span></span><button data-stop="${esc(c.id)}">Stop</button></div>`).join('')||'<p class="mut">None</p>'}</div>
+ <div class="card scroll"><h2>All costs</h2><table><tr><th>Cost</th><th>Payments</th><th>Total</th><th></th></tr>${[...db.costs].sort((a,b)=>b.date.localeCompare(a.date)).map(c=>`<tr><td>${esc(c.name)}<br><span class="mut">${esc(c.type)} · ${c.every?'from ':''}${esc(c.date)}${c.until?' to '+esc(c.until):''}</span></td><td>${times(c)} × ${gbp(c.amount)}</td><td>${gbp(paid(c))}</td><td><button data-delcost="${esc(c.id)}">Delete</button></td></tr>`).join('')}</table></div>`},
 'Deal check'(){return `<div class="card"><h2>Deal check</h2><div class="grid">${[['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'?'text':'decimal'}"></label>`).join('')}</div>
  <p><label><input type="checkbox" id="d_vat" checked style="width:auto"> Add 20% VAT to Amazon fees (for sellers who are not VAT registered)</label></p>
  <div id="out" class="mut">Enter the buy price, sale price and FBA fee.</div>
  <p><button class="main" id="sas">Open in SellerAmp</button></p><p class="mut">This is an estimate from the fees you type. It leaves out storage, returns and other charges. Check SellerAmp before buying.</p></div>`}
 };
 let tab='Home';
+// email import: works out what is new or changed, and nothing is saved until the ticked items are added
+function plan(d){if(!d||d.fbaHubImport!==1)throw 0;const num=x=>{const n=Number(x||0);if(!isFinite(n)||n<0)throw 0;return n},day=x=>{if(!/^\d{4}-\d\d-\d\d$/.test(x))throw 0;return x},out=[];
+ for(const r of d.orders||[]){const o={shop:String(r.shop),ref:String(r.ref||''),date:day(r.date),total:num(r.total),refund:num(r.refund),status:STATUS.includes(r.status)?r.status:'Ordered',courier:r.courier||'',tracking:r.tracking||'',note:r.note||'',items:r.items.map(i=>({name:String(i.name),qty:num(i.qty),line:num(i.line),asin:i.asin||''}))};
+  if(o.refund>o.total||!o.items.length)throw 0;
+  const old=o.ref&&db.orders.find(x=>x.ref===o.ref&&x.shop.toLowerCase()===o.shop.toLowerCase()),p={tick:r.tick!==false,group:r.group||'Orders'};
+  if(!old){out.push({...p,order:o});continue}
+  const ch={};if(STATUS.indexOf(o.status)>STATUS.indexOf(old.status))ch.status=o.status;if(o.refund&&o.refund!==old.refund)ch.refund=o.refund;for(const k of['courier','tracking'])if(o[k]&&!old[k])ch[k]=o[k];
+  if(Object.keys(ch).length){if(o.note)ch.note=o.note;out.push({...p,change:ch,id:old.id,order:o,was:old.status})}}
+ for(const r of d.costs||[]){const c={id:String(r.id),name:String(r.name),type:String(r.type||'Other'),amount:num(r.amount),date:day(r.date),every:['month','year'].includes(r.every)?r.every:'',until:r.until?day(r.until):''};
+  if(!db.costs.some(x=>x.id===c.id))out.push({tick:r.tick!==false,group:r.group||'Costs',cost:c,note:r.note||''})}
+ return out}
+function reviewView(){const row=(p,n)=>{const o=p.order,c=p.cost;return `<label class="line" style="font-size:15px;color:var(--ink);justify-content:flex-start"><input type="checkbox" data-pick="${n}" ${p.tick?'checked':''} style="width:auto"><span>${c?`${esc(c.name)} · <b>${gbp(paid(c))}</b><br><span class="mut">${c.every?`${times(c)} × ${gbp(c.amount)}, from `:''}${esc(c.date)}${c.until?' to '+esc(c.until):''}${p.note?' · '+esc(p.note):''}</span>`
+  :`${esc(o.shop)} ${esc(o.ref)} · <b>${gbp(o.total)}</b>${o.refund?`, ${gbp(o.refund)} refunded`:''}<br><span class="mut">${esc(o.date)} · ${p.change?`updates your order: ${esc(p.was)} to ${esc(p.change.status||p.was)}`:esc(o.status)} · ${o.items.map(i=>`${i.qty} × ${esc(i.name)}`).join(', ')}${o.note?' · '+esc(o.note):''}</span>`}</span></label>`};
+ const groups=[...new Set(review.map(p=>p.group))];
+ return `<div class="card"><h2>Check what to add</h2>${review.length?'<p class="mut">Untick anything that should not be in FBA Hub.</p>':'<p class="mut">Everything in this file is already in FBA Hub.</p>'}${groups.map(g=>`<h2>${esc(g)}</h2>${review.map((p,n)=>p.group===g?row(p,n):'').join('')}`).join('')}<p>${review.length?'<button class="main" id="applymail">Add ticked items</button> ':''}<button id="cancelmail">Cancel</button></p></div>`}
 const gates={wait:()=>'<p class="mut">Loading…</p>',failed:()=>'',
 login:()=>`<form class="card" id="login"><h2>Sign in</h2><div class="grid"><label>Email<input id="l_email" type="email" autocomplete="username" required></label><label>Password<input id="l_pass" type="password" autocomplete="current-password" required></label></div><button class="main">Sign in</button></form>`,
 first(){const d=local(),any=d.orders.length||d.shipments.length;return `<div class="card"><h2>No online records yet</h2><p class="mut">${any?`This browser has ${d.orders.length} orders and ${d.shipments.length} shipments. Copy them to your online records?`:'This browser has no records to copy. Restore a backup, or open the app on the computer that has your records and sign in there.'}</p>
@@ -124,9 +155,15 @@ document.addEventListener('click',e=>{const b=e.target;
  if(b.id==='retry')push();
  if(b.id==='reload')load();
  if(b.id==='upload')create(local());
- if(b.id==='empty')create({orders:[],shipments:[],reminders:[]});
+ if(b.id==='empty')create(fix({orders:[],shipments:[]}));
  if(b.id==='signout'&&(!(dirty||busy)||confirm('Your last change is not saved. Sign out anyway?')))cloud.auth.signOut({scope:'local'});
  if(b.dataset.tab){tab=b.dataset.tab;render()}
+ if(b.id==='cancelmail'){review=null;render()}
+ if(b.id==='applymail'){review.forEach((p,n)=>{if(!p.tick)return;if(p.cost){if(!db.costs.some(c=>c.id===p.cost.id))db.costs.push(p.cost)}else if(p.change){const o=db.orders.find(o=>o.id===p.id);if(o)Object.assign(o,p.change)}else db.orders.push({id:'o'+Date.now()+'-'+n,...p.order})});review=null;save();render()}
+ if(b.id==='addcost'){const v=k=>$('#c_'+k).value.trim(),amount=Number(v('amount'));if(!v('name')||!v('date')||!(amount>0))return alert('Fill in what it is for, the amount and the date.');
+  db.costs.push({id:'c'+Date.now(),name:v('name'),type:v('type'),amount,date:v('date'),every:v('every'),until:''});save();render()}
+ if(b.dataset.stop&&confirm('Stop counting this subscription from today? Cancel it with the company too.')){db.costs.find(c=>c.id===b.dataset.stop).until=today();save();render()}
+ if(b.dataset.delcost&&confirm('Delete this cost?')){db.costs=db.costs.filter(c=>c.id!==b.dataset.delcost);save();render()}
  if(b.dataset.del){const {used}=stock(),inShip=db.shipments.filter(s=>s.items.some(x=>used.get(x).some(p=>p.l.o.id===b.dataset.del))).map(s=>s.id);
   if(!confirm('Delete this order?'+(inShip.length?` Its cost will be lost from shipment ${inShip.join(', ')}.`:'')))return;db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
  if(b.dataset.delship&&confirm('Delete this shipment? Its units go back to stock left to send.')){db.shipments=db.shipments.filter(s=>s.id!==b.dataset.delship);save();render()}
@@ -158,14 +195,17 @@ document.addEventListener('change',e=>{const t=e.target,id=t.dataset.status||t.d
  if(id){const o=db.orders.find(o=>o.id===id);if(t.dataset.status)o.status=t.value;else o.tracking=t.value.trim();save();render()}
  // these save without redrawing, so a half-filled form on the same tab is kept
  if(t.dataset.asin){const i=db.orders.find(o=>o.id===t.dataset.asin).items[t.dataset.pos],a=cleanAsin(t.value);if(badAsin(a)){t.value=i.asin||'';return alert('An ASIN is 10 letters and numbers.')}i.asin=t.value=a;save()}
+ if(t.dataset.pick)review[t.dataset.pick].tick=t.checked;
+ if(t.dataset.refund){const o=db.orders.find(o=>o.id===t.dataset.refund),n=Number(t.value.replace('£','').trim()||0);if(!(n>=0&&n<=o.total)){t.value=o.refund||'';return alert('The refund must be a number up to the order total.')}o.refund=n;save();render()}
+ if(t.id==='mail'&&t.files[0])t.files[0].text().then(x=>{review=plan(JSON.parse(x));render()}).catch(()=>alert('That is not an FBA Hub email import file.'));
  if(t.dataset.shipstatus){db.shipments.find(s=>s.id===t.dataset.shipstatus).status=t.value.trim();save()}
- if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;if(gate)return create(d);db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
+ if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!Array.isArray(d.orders)||!Array.isArray(d.shipments))throw 0;fix(d);if(gate)return create(d);db=d;save();render()}).catch(()=>alert('That is not an FBA Hub backup.'))});
 document.addEventListener('submit',async e=>{e.preventDefault();if(e.target.id!=='login')return;note('Signing in…');
  const {error}=await cloud.auth.signInWithPassword({email:$('#l_email').value.trim(),password:$('#l_pass').value});
  if(error)return note(error.code==='invalid_credentials'?'Wrong email or password.':why(error));gate='wait';render();load()});
 render();
 if(cloud){
- cloud.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){db=null;dirty=false;ver=0;tab='Home';gate='login';note('');render()}});
+ cloud.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){db=null;dirty=false;ver=0;tab='Home';review=null;gate='login';note('');render()}});
  cloud.auth.getSession().then(({data})=>{if(data.session)load();else{gate='login';render()}});
  // pick up changes made on another device when this page is looked at again
  document.addEventListener('visibilitychange',async()=>{if(document.hidden||gate||dirty||busy)return;

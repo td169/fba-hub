@@ -16,6 +16,22 @@ Set `SUPA_URL` and `SUPA_KEY` near the top of the script in `index.html` to the 
 
 Not built yet: automatic Gmail reading, screenshot reading, Amazon fee lookup.
 
+## Costs and refunds
+
+Total spent is orders minus refunds, plus everything in the Costs tab. A monthly or yearly cost counts one payment on its first date and one more each time it falls due, until you press Stop. Returned and Cancelled orders are left out of stock.
+
+## Import from email
+
+Home > Import from email reads an `email-import*.json` file. These files hold private records, and `.gitignore` keeps them out of git. The app shows every new or changed item with a tick box and saves nothing until you press Add ticked items. Orders match on shop and order number, and costs match on `id`, so importing twice does not add duplicates.
+
+```json
+{ "fbaHubImport": 1,
+  "orders": [ { "shop": "", "ref": "", "date": "YYYY-MM-DD", "total": 0, "refund": 0, "status": "Ordered", "courier": "", "tracking": "", "note": "", "items": [ { "name": "", "qty": 1, "line": 0, "asin": "" } ], "group": "Orders", "tick": true } ],
+  "costs": [ { "id": "", "name": "", "type": "Subscription", "amount": 0, "date": "YYYY-MM-DD", "every": "month", "until": "", "note": "", "group": "Costs", "tick": true } ] }
+```
+
+`every` is `month`, `year` or empty for a one-off.
+
 ## Amazon tab
 
 The tab reads `amazon-data.js`, which does not exist until you create it. Ask Claude Code to fetch the data with the `amazon-sp` tools and write the file in this shape (sales in GBP):
