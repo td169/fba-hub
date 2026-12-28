@@ -15,10 +15,6 @@ Changes you make are saved in that browser only, unless online records are turne
 
 Set `SUPA_URL` and `SUPA_KEY` near the top of the script in `index.html` to the Supabase project URL and publishable key. The app then asks for a login and keeps records in Supabase. Both values are safe to publish because the rules in `supabase-setup.sql` protect the data. Never use a secret or service_role key.
 
-### Passwords
-
-The app asks for a new password the first time it is opened with a login it has not checked, and again once the password is a year old. It must have at least 12 characters, with a capital letter, a small letter, a number and a symbol, and must not contain the email name. Changing it signs out other devices. Set the same length and character rules in Supabase under Authentication > Sign In / Providers > Email, and turn on the setting that requires the current password when changing it.
-
 ### Two-step sign-in
 
 Home > Two-step sign-in links an authenticator app to your login. Once it is on, run `supabase-two-step.sql` in the Supabase SQL editor, so the database refuses anyone who has only the password. Run it after setup, not before, or the app cannot open your records. If you get locked out, run `drop policy "two-step sign-in required" on public.hub;` in the same place.
