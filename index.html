@@ -41,6 +41,7 @@ input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.2)}input[
 .cols{display:flex}.col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;outline:none;border-radius:8px}.col:hover,.col:focus{background:rgba(255,255,255,.045)}.stack{display:flex;flex-direction:column-reverse;gap:2px;width:min(24px,66%);position:relative;transform-origin:bottom}.stack i{background:var(--c);min-height:2px}.stack i:last-of-type{border-radius:4px 4px 0 0}.stack b{position:absolute;bottom:100%;left:50%;transform:translate(-50%,-4px);font-size:12px;white-space:nowrap;font-weight:600}
 .xl{position:absolute;top:100%;margin-top:8px;font-size:12px;color:var(--mut);white-space:nowrap}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 9px;border-radius:99px;font-size:13px;white-space:nowrap;border:1px solid rgba(var(--s),.35);background:rgba(var(--s),.12)}.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:rgb(var(--s));box-shadow:0 0 8px rgb(var(--s))}
+.brands{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.brands button{border:0;background:none;padding:2px 4px;margin:-2px -5px -2px 0;line-height:1;color:var(--mut)}
 .ico{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;flex:none;color:rgb(var(--h));font-weight:700;border:1px solid rgba(var(--h),.4);background:linear-gradient(180deg,rgba(var(--h),.3),rgba(var(--h),.13));box-shadow:0 8px 24px rgba(var(--h),.22)}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:38px;text-align:left;min-height:158px;background:radial-gradient(85% 95% at 100% 0,rgba(var(--h),.24),transparent 70%),linear-gradient(180deg,#1b1b20,#0f0f13)}.tile:hover{transform:translateY(-3px);border-color:rgba(var(--h),.45);background:radial-gradient(95% 110% at 100% 0,rgba(var(--h),.32),transparent 72%),linear-gradient(180deg,#1d1d23,#111115)}.tile strong{display:block;font-size:19px;letter-spacing:-.02em}.tile .sub{font-weight:450}
 .head{display:flex;gap:13px;align-items:center;margin-bottom:10px}.head h2{margin:0}.head .chip{margin-left:auto}#out .big:not(.warn){color:var(--good)}
@@ -67,7 +68,7 @@ const SUPA_URL='https://afscvogyvovoyzriiewc.supabase.co',SUPA_KEY='sb_publishab
 const KEY='fbahub-v1', STATUS=['Ordered','Dispatched','Delivered','Sent to Amazon','Returned','Cancelled'];
 const seed=window.SEED||{orders:[],shipments:[],reminders:[]};
 // older records have no costs, statements or sales list
-const fix=d=>{d.costs=d.costs||[];d.statements=d.statements||[];d.sales=d.sales||[];d.reminders=d.reminders||[];return d};
+const fix=d=>{d.costs=d.costs||[];d.statements=d.statements||[];d.sales=d.sales||[];d.avoid=d.avoid||[];d.reminders=d.reminders||[];return d};
 const local=()=>{let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}return fix(d||JSON.parse(JSON.stringify(seed)))};
 const cloud=SUPA_URL?supabase.createClient(SUPA_URL,SUPA_KEY):null;
 // gate is the screen shown instead of the tabs until records are loaded. ver is the saved version this page last saw
@@ -129,6 +130,9 @@ function sold(){const g=new Map(),at=(asin,name)=>{if(!g.has(asin))g.set(asin,{a
  db.sales.forEach(s=>{const x=at(s.asin,s.name);x.qty+=s.qty;x.total+=s.total});
  db.shipments.forEach(s=>s.items.forEach(i=>{if(i.asin)at(i.asin,i.name||(db.orders.flatMap(o=>o.items).find(x=>x.asin===i.asin)||{}).name||i.asin).sent+=i.qty}));
  return [...g.values()].sort((a,b)=>b.total-a.total)}
+// the longest brand on the avoid list found in a product name. Ignores accents, dots, hyphens and spacing, and a missing final s
+const plain=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f.'’]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
+const risky=name=>{const w=plain(name).split(' ');return db.avoid.filter(b=>{const k=plain(b).replace(/ /g,'');for(let i=0;i<w.length;i++)for(let j=i,a='';j<w.length&&a.length<k.length;j++){a+=w[j];if(a===k||k.length>6&&a+'s'===k)return true}return false}).sort((a,b)=>b.length-a.length)[0]||''};
 const units=o=>o.items.reduce((a,i)=>a+i.qty,0);
 // delivery and other order fees are shared across items in proportion to line price
 const each=(o,i)=>{const sum=o.items.reduce((a,x)=>a+x.line,0);return sum?i.line*(net(o)/sum)/i.qty:net(o)/units(o)};
@@ -180,7 +184,7 @@ Orders(){return `<h1>Orders</h1><details class="card add" ${db.orders.length?'':
  <button class="main" id="add">Add order</button></details><div class="c2 even">`+
  [...db.orders].sort((a,b)=>b.date.localeCompare(a.date)).map(o=>`<div class="card" style="--h:${SHADE[o.status]||SHADE.Ordered}"><div class="head"><span class="ico">${esc(o.shop.replace(/^the /i,'').slice(0,1).toUpperCase())}</span><div><h2>${esc(o.shop)}</h2><span class="sub">${esc(o.ref)}</span></div>${chip(o.status)}</div>
  <div class="big">${gbp(o.total)}</div><div class="sub">${nice(o.date)}${o.refund?` · ${gbp(o.refund)} refunded`:''}</div>${o.items.map((i,n)=>`<div class="line"><span>${i.qty} × ${esc(i.name)}</span><input data-asin="${esc(o.id)}" data-pos="${n}" value="${esc(i.asin)}" placeholder="ASIN" aria-label="ASIN for ${esc(i.name)}"></div>`).join('')}
- <p>${track(o)}</p>${o.note?`<p class="warn">${esc(o.note)}</p>`:''}
+ <p>${track(o)}</p>${o.note?`<p class="warn">${esc(o.note)}</p>`:''}${gone(o)?'':[...new Set(o.items.map(i=>risky(i.name)).filter(Boolean))].map(b=>`<p class="warn">${esc(b)} is on your brands to avoid.</p>`).join('')}
  <div class="grid"><select data-status="${esc(o.id)}" aria-label="Status">${STATUS.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
  <input data-track="${esc(o.id)}" value="${esc(o.tracking)}" placeholder="Tracking number" aria-label="Tracking number">${gone(o)||o.refund?`<input data-refund="${esc(o.id)}" value="${o.refund?Number(o.refund).toFixed(2):''}" inputmode="decimal" placeholder="Refund £" aria-label="Refund £">`:''}</div><button data-del="${esc(o.id)}">Delete</button></div>`).join('')+'</div>'},
 Stock(){return `<h1>Stock</h1><div class="card scroll" style="--h:${ICONS.Stock[0]}"><h2>Cost per unit</h2><p class="mut">Includes supplier delivery and order fees. Excludes shipping to Amazon and Amazon fees.</p><table><tr><th>Product</th><th>Units</th><th>Each</th><th>Status</th></tr>${db.orders.filter(o=>!gone(o)).flatMap(o=>o.items.map(i=>`<tr><td>${i.asin?`<a target="_blank" rel="noopener" href="https://www.amazon.co.uk/dp/${encodeURIComponent(i.asin)}">${esc(i.name)}</a>`:esc(i.name)}</td><td>${i.qty}</td><td>${gbp(each(o,i))}</td><td>${chip(o.status)}</td></tr>`)).join('')}</table></div>`},
@@ -204,10 +208,11 @@ Amazon(){const a=window.AMAZON,z=amz(),left=z.sales-z.fees,items=db.sales.length
  +(a?`<p class="mut">Last updated ${esc(a.updated)}</p><div class="c2 even">${stat('139,92,246',`Units sold, last ${esc(a.days)} days`,esc(a.sales.units),'')}${stat('134,223,166',`Sales, last ${esc(a.days)} days`,gbp(Number(a.sales.revenue)),'')}</div>
  <div class="card scroll"><h2>FBA stock</h2><table><tr><th>Product</th><th>Available</th><th>Inbound</th><th>Reserved</th></tr>${a.stock.map(x=>`<tr><td>${esc(x.title)}<br><span class="sub">${esc(x.asin)}</span></td><td>${esc(x.available)}</td><td>${esc(x.inbound)}</td><td>${esc(x.reserved)}</td></tr>`).join('')}</table></div>`:'')
  +(a||z.to||n?'':`<div class="card" style="--h:${ICONS.Amazon[0]}"><p class="mut">No Amazon sales yet. Send Claude your Amazon statements, then import the file it makes on Home.</p></div>`)},
-'Deal check'(){return `<h1>Deal check</h1><div class="card" style="--h:${ICONS['Deal check'][0]}"><div class="grid">${[['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'?'text':'decimal'}"></label>`).join('')}</div>
+'Deal check'(){return `<h1>Deal check</h1><div class="card" style="--h:${ICONS['Deal check'][0]}"><div class="grid">${[['name','Brand and product',''],['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'||k==='name'?'text':'decimal'}"></label>`).join('')}</div>
+ <div id="brand" role="status"></div>
  <p><label><input type="checkbox" id="d_vat" checked> Add 20% VAT to Amazon fees (for sellers who are not VAT registered)</label></p>
  <div id="out" class="mut">Enter the buy price, sale price and FBA fee.</div>
- <p><button class="main" id="sas">Open in SellerAmp</button></p><p class="mut">This is an estimate from the fees you type. It leaves out storage, returns and other charges. Check SellerAmp before buying.</p></div>`}
+ <p><button class="main" id="sas">Open in SellerAmp</button></p><p class="mut">This is an estimate from the fees you type. It leaves out storage, returns and other charges. Check SellerAmp before buying.</p></div><div id="avoid">${avoidList()}</div>`}
 };
 // ---- pieces shared by the views. Icons are from Lucide (ISC licence); the first value is each section's glow colour
 const ICONS={Home:['139,92,246','<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'],
@@ -284,9 +289,11 @@ function plan(d){if(!d||d.fbaHubImport!==1)throw 0;const num=x=>{const n=Number(
  const sl=(d.sales||[]).map(r=>({id:String(r.id),date:day(r.date),asin:String(r.asin||''),name:String(r.name),qty:num(r.qty),total:num(r.total),...(r.fee==null?{}:{fee:num(r.fee)})})).map(s=>fresh(db.sales,s)).filter(Boolean);
  if(sl.length)out.unshift({tick:true,group:'Amazon sales',sl});
  if(st.length)out.unshift({tick:true,group:'Amazon statements',st,drop:db.costs.filter(c=>(d.replaces||[]).includes(c.id))});
+ const av=(d.avoid||[]).map(x=>String(x).trim()).filter((x,n,l)=>plain(x)&&l.findIndex(y=>plain(y)===plain(x))===n&&!db.avoid.some(y=>plain(y)===plain(x)));
+ if(av.length)out.push({tick:true,group:'Brands to avoid',av});
  return out}
 const put=(list,add)=>[...list.filter(x=>!add.some(y=>y.id===x.id)),...add],had=(list,add)=>add.some(y=>list.some(x=>x.id===y.id))?' · updates what you already have':'';
-function reviewView(){const add=(l,f)=>gbp(l.reduce((a,x)=>a+f(x),0)),row=(p,n)=>{const o=p.order,c=p.cost,s=p.st;return `<label class="line pick"><input type="checkbox" data-pick="${n}" ${p.tick?'checked':''}><span>${s?`${s.length} Amazon statements · <b>${add(s,x=>x.sales-x.refunds)}</b> sales, <b>${add(s,x=>x.fees)}</b> fees<br><span class="mut">${nice(s.map(x=>x.from).sort()[0])} to ${nice(s.map(x=>x.to).sort().at(-1))}${p.drop.length?` · replaces ${p.drop.length} Amazon card charges (${add(p.drop,paid)}) in Costs, because these fees include them`:''}${had(db.statements,s)}</span>`:p.sl?`${p.sl.filter(x=>x.qty).length} Amazon orders · <b>${add(p.sl,x=>x.total)}</b><br><span class="mut">${p.sl.reduce((a,x)=>a+x.qty,0)} units sold, ${nice(p.sl.map(x=>x.date).sort()[0])} to ${nice(p.sl.map(x=>x.date).sort().at(-1))}${had(db.sales,p.sl)}</span>`:c?`${esc(c.name)} · <b>${gbp(paid(c))}</b><br><span class="mut">${c.every?`${times(c)} × ${gbp(c.amount)}, from `:''}${nice(c.date)}${c.until?' to '+nice(c.until):''}${p.note?' · '+esc(p.note):''}</span>`
+function reviewView(){const add=(l,f)=>gbp(l.reduce((a,x)=>a+f(x),0)),row=(p,n)=>{const o=p.order,c=p.cost,s=p.st;return `<label class="line pick"><input type="checkbox" data-pick="${n}" ${p.tick?'checked':''}><span>${s?`${s.length} Amazon statements · <b>${add(s,x=>x.sales-x.refunds)}</b> sales, <b>${add(s,x=>x.fees)}</b> fees<br><span class="mut">${nice(s.map(x=>x.from).sort()[0])} to ${nice(s.map(x=>x.to).sort().at(-1))}${p.drop.length?` · replaces ${p.drop.length} Amazon card charges (${add(p.drop,paid)}) in Costs, because these fees include them`:''}${had(db.statements,s)}</span>`:p.sl?`${p.sl.filter(x=>x.qty).length} Amazon orders · <b>${add(p.sl,x=>x.total)}</b><br><span class="mut">${p.sl.reduce((a,x)=>a+x.qty,0)} units sold, ${nice(p.sl.map(x=>x.date).sort()[0])} to ${nice(p.sl.map(x=>x.date).sort().at(-1))}${had(db.sales,p.sl)}</span>`:p.av?`<b>${p.av.length} brands</b><br><span class="mut">Deal check and Orders will warn you about them</span>`:c?`${esc(c.name)} · <b>${gbp(paid(c))}</b><br><span class="mut">${c.every?`${times(c)} × ${gbp(c.amount)}, from `:''}${nice(c.date)}${c.until?' to '+nice(c.until):''}${p.note?' · '+esc(p.note):''}</span>`
   :`${esc(o.shop)} ${esc(o.ref)} · <b>${gbp(o.total)}</b>${o.refund?`, ${gbp(o.refund)} refunded`:''}<br><span class="mut">${nice(o.date)} · ${p.change?`updates your order: ${esc(p.was)} to ${esc(p.change.status||p.was)}`:esc(o.status)} · ${o.items.map(i=>`${i.qty} × ${esc(i.name)}`).join(', ')}${o.note?' · '+esc(o.note):''}</span>`}</span></label>`};
  const groups=[...new Set(review.map(p=>p.group))];
  return `<div class="card"><h2>Check what to add</h2>${review.length?'<p class="mut">Untick anything that should not be in FBA Hub.</p>':'<p class="mut">Everything in this file is already in FBA Hub.</p>'}${groups.map(g=>`<h2 style="margin-top:22px">${esc(g)}</h2>${review.map((p,n)=>p.group===g?row(p,n):'').join('')}`).join('')}<p>${review.length?'<button class="main" id="applymail">Add ticked items</button> ':''}<button id="cancelmail">Cancel</button></p></div>`}
@@ -305,6 +312,9 @@ function showTip(el){const [title,rows]=JSON.parse(el.dataset.tip),t=$('#tip'),a
  t.hidden=false;const b=el.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;t.style.left=Math.max(8,Math.min(innerWidth-w-8,b.left+b.width/2-w/2))+'px';t.style.top=(b.top>h+70?b.top-h-8+(el.matches('.col')?14:0):Math.min(innerHeight-h-8,b.bottom+8))+'px'}
 for(const ev of['pointerover','focusin'])document.addEventListener(ev,e=>{const el=e.target.closest&&e.target.closest('[data-tip]');el?showTip(el):hideTip()});
 addEventListener('scroll',hideTip,{passive:true});
+const avoidList=()=>`<div class="card"><details class="tab"><summary>Brands to avoid (${db.avoid.length})</summary><div class="line" style="margin-top:10px"><input id="av_name" aria-label="Brand to add" placeholder="Brand" style="flex:1"><button id="av_add">Add</button></div><div class="brands">${[...db.avoid].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'})).map(b=>`<span class="chip" style="--s:${SHADE.Dispatched}">${esc(b)}<button data-unavoid="${esc(b)}" aria-label="Remove ${esc(b)}">×</button></span>`).join('')}</div></details></div>`;
+function checkBrand(){const v=$('#d_name').value.trim(),b=v&&risky(v);$('#brand').innerHTML=!v||!db.avoid.length?'':b?`<p class="warn"><b>Stay away: ${esc(b)} is on your brands to avoid.</b></p>`:'<p class="mut">Not on your brands to avoid. Check Seller Central lets you sell it too.</p>'}
+function redrawAvoid(){$('#avoid').innerHTML=avoidList();$('#avoid details').open=true;checkBrand()}
 function calc(){const n=k=>parseFloat($('#d_'+k).value);const [buy,sell,ref,fba,ship,roi]=['buy','sell','ref','fba','ship','roi'].map(n);
  if([buy,sell,ref,fba,ship].some(isNaN)){$('#out').textContent='Enter the buy price, sale price and FBA fee.';return}
  const fees=(sell*ref/100+fba)*($('#d_vat').checked?1.2:1),profit=sell-fees-ship-buy;
@@ -326,7 +336,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')||e.targ
  if(b.dataset.tab){tab=b.dataset.tab;render()}
  if(b.dataset.range){range=b.dataset.range;render()}
  if(b.id==='cancelmail'){review=null;render()}
- if(b.id==='applymail'){review.forEach((p,n)=>{if(!p.tick)return;if(p.st){db.statements=put(db.statements,p.st);db.costs=db.costs.filter(c=>!p.drop.some(x=>x.id===c.id))}else if(p.sl)db.sales=put(db.sales,p.sl);else if(p.cost){if(!db.costs.some(c=>c.id===p.cost.id))db.costs.push(p.cost)}else if(p.change){const o=db.orders.find(o=>o.id===p.id);if(o)Object.assign(o,p.change)}else db.orders.push({id:'o'+Date.now()+'-'+n,...p.order})});review=null;save();render()}
+ if(b.id==='applymail'){review.forEach((p,n)=>{if(!p.tick)return;if(p.st){db.statements=put(db.statements,p.st);db.costs=db.costs.filter(c=>!p.drop.some(x=>x.id===c.id))}else if(p.sl)db.sales=put(db.sales,p.sl);else if(p.av)db.avoid.push(...p.av);else if(p.cost){if(!db.costs.some(c=>c.id===p.cost.id))db.costs.push(p.cost)}else if(p.change){const o=db.orders.find(o=>o.id===p.id);if(o)Object.assign(o,p.change)}else db.orders.push({id:'o'+Date.now()+'-'+n,...p.order})});review=null;save();render()}
  if(b.id==='addcost'){const v=k=>$('#c_'+k).value.trim(),amount=Number(v('amount'));if(!v('name')||!v('date')||!(amount>0))return alert('Fill in what it is for, the amount and the date.');
   db.costs.push({id:'c'+Date.now(),name:v('name'),type:v('type'),amount,date:v('date'),every:v('every'),until:''});save();render()}
  if(b.dataset.stop&&confirm('Stop counting this payment from today? Cancel it with the company too.')){db.costs.find(c=>c.id===b.dataset.stop).until=today();save();render()}
@@ -334,6 +344,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')||e.targ
  if(b.dataset.del){const {used}=stock(),inShip=db.shipments.filter(s=>s.items.some(x=>used.get(x).some(p=>p.l.o.id===b.dataset.del))).map(s=>s.id);
   if(!confirm('Delete this order?'+(inShip.length?` Its cost will be lost from shipment ${inShip.join(', ')}.`:'')))return;db.orders=db.orders.filter(o=>o.id!==b.dataset.del);save();render()}
  if(b.dataset.delship&&confirm('Delete this shipment? Its units go back to stock left to send.')){db.shipments=db.shipments.filter(s=>s.id!==b.dataset.delship);save();render()}
+ if(b.id==='av_add'){const v=$('#av_name').value.trim();if(!plain(v))return;if(!db.avoid.some(x=>plain(x)===plain(v))){db.avoid.push(v);save()}redrawAvoid()}
+ if(b.dataset.unavoid&&confirm(`Take ${b.dataset.unavoid} off your brands to avoid?`)){db.avoid=db.avoid.filter(x=>x!==b.dataset.unavoid);save();redrawAvoid()}
  if(b.id==='more')$('#items').insertAdjacentHTML('beforeend',itemRow());
  if(b.id==='read'){const r=readEmail($('#paste').value);for(const k in r)if(r[k])$('#f_'+k).value=r[k]}
  if(b.id==='add'){const v=k=>$('#f_'+k).value.trim(),total=parseFloat(v('total'));
@@ -357,7 +369,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')||e.targ
   db.shipments.push({id:v('id'),date:v('date'),to:v('to'),box:v('box'),status:v('status'),items});save();render()}
  if(b.id==='sas'){const q=new URLSearchParams({'SasLookup[search_term]':$('#d_code').value.trim()});if($('#d_buy').value)q.set('sas_cost_price',$('#d_buy').value);if($('#d_sell').value)q.set('sas_sale_price',$('#d_sell').value);window.open('https://sas.selleramp.com/sas/lookup?'+q,'_blank','noopener')}
  if(b.id==='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='fba-hub-backup.json';a.click()}});
-document.addEventListener('input',e=>{typed=true;if(e.target.id.startsWith('d_'))calc()});
+document.addEventListener('input',e=>{typed=true;if(e.target.id.startsWith('d_')){calc();checkBrand()}});
 document.addEventListener('change',e=>{const t=e.target,id=t.dataset.status||t.dataset.track;
  if(id){const o=db.orders.find(o=>o.id===id);if(t.dataset.status)o.status=t.value;else o.tracking=t.value.trim();save();render()}
  // these save without redrawing, so a half-filled form on the same tab is kept

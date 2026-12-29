@@ -46,10 +46,15 @@ Home > Import reads an `email-import*.json` file. These files hold private recor
   "costs": [ { "id": "", "name": "", "type": "Subscription", "amount": 0, "date": "YYYY-MM-DD", "every": "month", "until": "", "note": "", "group": "Costs", "tick": true } ],
   "statements": [ { "id": "amz-YYYY-MM-DD", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "sales": 0, "refunds": 0, "fees": 0, "monthly": 0 } ],
   "sales": [ { "id": "Amazon order number", "date": "YYYY-MM-DD", "asin": "", "name": "", "qty": 1, "total": 0, "fee": 0 } ],
-  "replaces": [] }
+  "replaces": [],
+  "avoid": [ "Brand name" ] }
 ```
 
 `every` is `month`, `year` or empty for a one-off. `statements` are Amazon settlement periods, with every amount written as a positive number. Fees count as spending from the `from` date. `replaces` lists the `id` of any cost those fees already include, such as Amazon charging your card, so it is taken out when the statements are added. `sales` are Amazon orders, matched on order number; leave buyer names and addresses out. `monthly` is the part of a statement's `fees` that is Amazon's monthly selling fee, and `fee` is the exact Amazon fee on a sale: leave either out if you do not know it. A sale with `qty` 0 and no `asin` is other income, such as delivery paid by buyers. Statements and sales already saved are updated when the file knows more.
+
+## Brands to avoid
+
+Deal check and Orders warn you when a product name contains a brand on your list. Add or remove brands at the bottom of Deal check, or add many at once with `avoid` in an import file. The list is saved with your records, not in this repository. A warning only means the name matches, and no warning does not mean a brand is safe.
 
 ## Amazon tab
 
