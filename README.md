@@ -52,11 +52,15 @@ Home > Import reads an `email-import*.json` file. These files hold private recor
 
 `every` is `month`, `year` or empty for a one-off. `statements` are Amazon settlement periods, with every amount written as a positive number. Fees count as spending from the `from` date. `replaces` lists the `id` of any cost those fees already include, such as Amazon charging your card, so it is taken out when the statements are added. `sales` are Amazon orders, matched on order number; leave buyer names and addresses out. `monthly` is the part of a statement's `fees` that is Amazon's monthly selling fee, and `fee` is the exact Amazon fee on a sale: leave either out if you do not know it. A sale with `qty` 0 and no `asin` is other income, such as delivery paid by buyers. Statements and sales already saved are updated when the file knows more.
 
+## Product pictures
+
+Products show Amazon's picture for their ASIN, loaded straight from Amazon when the page opens. An item can also have its own picture: put `img` (an https address) on it in an import file, or add pictures to products already saved with `"pics": [ { "name": "Product name", "img": "https://..." } ]`. If no picture loads, the first letter of the name shows.
+
 ## Brands to avoid
 
 **Need to buy.** Deal check lists the deals you still have to buy. A deal can be added by a link that carries it after `#pd=` (that part of an address is never sent to the website), or saved from the sums you work out by hand. Change the buy price and the profit is worked out again. A deal leaves the list when an order for it is added, or when you press Bought.
 
-Deal check and Orders warn you when a product name contains a brand on your list. Add or remove brands at the bottom of Deal check, or add many at once with `avoid` in an import file. The list is saved with your records, not in this repository. A warning only means the name matches, and no warning does not mean a brand is safe.
+Deal check and Orders warn you when a product name contains a brand on your list. Search the list at the top of Deal check: type a brand or a whole product name and it says whether to stay away. Add or remove brands there too, or add many at once with `avoid` in an import file. The list is saved with your records, not in this repository. A warning only means the name matches, and no warning does not mean a brand is safe.
 
 ## Amazon tab
 
