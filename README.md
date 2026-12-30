@@ -54,6 +54,8 @@ Home > Import reads an `email-import*.json` file. These files hold private recor
 
 ## Brands to avoid
 
+**Need to buy.** Deal check lists the deals you still have to buy. A deal can be added by a link that carries it after `#pd=` (that part of an address is never sent to the website), or saved from the sums you work out by hand. Change the buy price and the profit is worked out again. A deal leaves the list when an order for it is added, or when you press Bought.
+
 Deal check and Orders warn you when a product name contains a brand on your list. Add or remove brands at the bottom of Deal check, or add many at once with `avoid` in an import file. The list is saved with your records, not in this repository. A warning only means the name matches, and no warning does not mean a brand is safe.
 
 ## Amazon tab
