@@ -157,7 +157,7 @@ function addDeal(x){const d=cleanDeal(x);if(!d.name)return false;
 function takeDeal(){let t=held;try{t=t||sessionStorage.getItem('pd')||''}catch(e){}if(!t||!db||gate)return false;held='';try{sessionStorage.removeItem('pd')}catch(e){}
  try{if(addDeal(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))))return true}catch(e){}
  alert('That deal could not be read. Try the button in Discord again.');return false}
-const sasLink=(code,buy,sell)=>{const q=new URLSearchParams({'SasLookup[search_term]':code});if(buy)q.set('sas_cost_price',buy);if(sell)q.set('sas_sale_price',sell);return'https://sas.selleramp.com/sas/lookup?'+q};
+const sasLink=(code,buy,sell)=>{const q=new URLSearchParams({'SasLookup[search_term]':code});if(/^(B0[A-Z0-9]{8}|\d{9}[\dX])$/.test(code))q.set('asin',code);if(buy)q.set('sas_cost_price',buy);if(sell)q.set('sas_sale_price',sell);return'https://sas.selleramp.com/sas/lookup?'+q};
 // a product picture: the one saved with the item, or else Amazon's picture for the ASIN. If neither loads, the first letter of the name shows instead
 const cleanPic=u=>{u=String(u||'').trim();return /^https:\/\/[^\s"'<>]{4,600}$/.test(u)?u:''};
 const amzPic=a=>/^[A-Z0-9]{10}$/.test(a||'')?`https://images-eu.ssl-images-amazon.com/images/P/${a}.02._SL200_.jpg`:'';
