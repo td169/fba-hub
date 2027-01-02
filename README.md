@@ -8,6 +8,7 @@ Open `index.html` in your browser (double-click it).
 - `supabase.js`: the official Supabase library, version 2.121.0
 - `supabase-setup.sql`: creates the online records table and its access rules
 - `supabase-two-step.sql`: makes the database require two-step sign-in
+- `supabase-pd.sql`: shares the Need to buy list, and nothing else, with a deal bot
 
 Changes you make are saved in that browser only, unless online records are turned on. Use Home > Download backup either way.
 
@@ -59,6 +60,8 @@ Products show Amazon's picture for their ASIN, loaded straight from Amazon when 
 ## Brands to avoid
 
 **Need to buy.** Deal check lists the deals you still have to buy. A deal can be added by a link that carries it after `#pd=` (that part of an address is never sent to the website), or saved from the sums you work out by hand. Change the buy price and the profit is worked out again. A deal leaves the list when an order for it is added, or when you press Bought.
+
+**Sharing the list with a bot.** After `supabase-pd.sql` has been run, the page keeps a copy of the open list in its own table, `pd`. A bot with its own key can read that list and save a price, stock and ROI check next to it. It can do nothing else. The word `FINGERPRINT` in the file must be replaced with the SHA-256 of the bot's key, never the key itself. The refresh icon on a card, and Refresh all, load the last check. They do not check anything live.
 
 Deal check and Orders warn you when a product name contains a brand on your list. Search the list at the top of Deal check: type a brand or a whole product name and it says whether to stay away. Add or remove brands there too, or add many at once with `avoid` in an import file. The list is saved with your records, not in this repository. A warning only means the name matches, and no warning does not mean a brand is safe.
 

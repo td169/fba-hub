@@ -47,16 +47,17 @@ input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.2)}input[
 .pic{position:relative;display:grid;place-items:center;overflow:hidden;width:48px;height:48px;border-radius:12px;flex:none;color:rgb(var(--h));font-weight:700;border:1px solid rgba(var(--h),.4);background:linear-gradient(180deg,rgba(var(--h),.3),rgba(var(--h),.13)),#131317}.pic img{position:absolute;inset:0;width:100%;height:100%;padding:3px;object-fit:contain;background:#fff}.pic.lgr{width:84px;height:84px;border-radius:16px}.pic.lgr img{padding:5px}
 .prod{display:flex;gap:12px;align-items:center;min-width:0}.prod>span:last-child{min-width:0}td .prod{min-width:180px}.pair{display:flex;flex:none}.pair .pic+.pic{margin-left:-10px;box-shadow:0 0 0 2px #131317}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:38px;text-align:left;min-height:158px;background:radial-gradient(85% 95% at 100% 0,rgba(var(--h),.24),transparent 70%),linear-gradient(180deg,#1b1b20,#0f0f13)}.tile:hover{transform:translateY(-3px);border-color:rgba(var(--h),.45);background:radial-gradient(95% 110% at 100% 0,rgba(var(--h),.32),transparent 72%),linear-gradient(180deg,#1d1d23,#111115)}.tile strong{display:block;font-size:19px;letter-spacing:-.02em}.tile .sub{font-weight:450}
-.head{display:flex;gap:13px;align-items:center;margin-bottom:10px}.head h2{margin:0}.head .chip{margin-left:auto}#out .big:not(.warn){color:var(--good)}
+.head{display:flex;gap:13px;align-items:center;margin-bottom:10px}.head h2{margin:0}.head .chip{margin-left:auto}.again{display:inline-flex;flex:none;align-self:flex-start;margin-left:auto;padding:9px;color:var(--mut)}.again:hover{color:var(--ink)}.again .i,#againall .i{width:17px;height:17px}#againall{display:inline-flex;align-items:center;gap:8px}.top{margin:0 0 22px}.top h1{margin:0}.marks{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}#out .big:not(.warn){color:var(--good)}
 details.add>summary,details.tab>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px}summary::-webkit-details-marker{display:none}details.add>summary::before{content:"+";display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(139,92,246,.28);border:1px solid rgba(167,139,250,.45);font-size:18px;line-height:1}details.add[open]>summary::before{content:"–"}details.add[open]>summary{margin-bottom:14px}details.tab>summary{font-size:13px;font-weight:500;color:var(--mut)}
 #tip{position:fixed;z-index:9;pointer-events:none;min-width:150px;padding:10px 13px;border-radius:13px;border:1px solid rgba(255,255,255,.16);background:rgba(17,17,22,.96);box-shadow:0 14px 40px rgba(0,0,0,.6);font-size:13px}#tip p{margin:0 0 5px;color:var(--mut)}#tip div{display:flex;align-items:center;gap:8px}#tip i{width:12px;height:3px;border-radius:2px;background:var(--c)}#tip b{font-variant-numeric:tabular-nums}#tip span{color:var(--mut)}
-#note{position:fixed;z-index:8;top:16px;right:18px;max-width:min(430px,calc(100vw - 32px))}#note p{margin:0;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(20,20,25,.96);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#note{position:fixed;z-index:8;bottom:18px;right:18px;max-width:min(430px,calc(100vw - 32px))}#note p{margin:0;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(20,20,25,.96);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .gate #app{display:block}.gate aside{display:none}.gate main{max-width:470px;padding-top:15vh}.gate h1{text-align:center}body:not(.gate) #title{display:none}.gate .card{padding:26px}.qr{display:block;width:190px;height:190px;padding:10px;border-radius:14px;background:#fff}code{font:15px ui-monospace,Menlo,monospace;overflow-wrap:anywhere;padding:6px 10px;border-radius:9px;background:var(--field)}.gate form .grid{grid-template-columns:1fr;margin-bottom:18px}.gate form button{width:100%;padding:11px}
 @media(prefers-reduced-motion:no-preference){.enter .card,.enter .tile{animation:up .45s cubic-bezier(.2,.8,.2,1) backwards}.enter .stack{animation:grow .7s cubic-bezier(.2,.8,.2,1) backwards}.enter .arc{animation:draw .9s cubic-bezier(.3,.7,.2,1) backwards}@keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes grow{from{transform:scaleY(0)}}@keyframes draw{from{stroke-dasharray:0 100}}}
 @media(max-width:1120px){.c2{grid-template-columns:1fr}.c4{grid-template-columns:1fr 1fr}.donutwrap{grid-template-columns:1fr 1fr;align-items:center}.key{grid-template-columns:1fr}main{padding:30px 24px 60px}}
 @media(max-width:920px){.rings{grid-template-columns:1fr 1fr}}
 @media(max-width:820px){.pic:not(.lgr){width:38px;height:38px;border-radius:10px}td .prod{min-width:0;gap:9px}.pic.lgr{width:72px;height:72px}#app{display:block}aside{position:fixed;z-index:7;top:auto;bottom:0;left:0;right:0;height:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);background:rgba(13,13,17,.97)}.brand{display:none}nav{grid-template-columns:repeat(8,minmax(0,1fr));gap:1px}.lg{display:none}.sm{display:inline}nav button{flex-direction:column;gap:3px;padding:7px 0;font-size:10px;letter-spacing:-.01em;white-space:nowrap;text-align:center;border-radius:11px}
 main{padding:22px 14px 100px}h1{font-size:31px;margin-bottom:16px}.even{grid-template-columns:1fr}.c3{grid-template-columns:1fr}.tiles,.stats{grid-template-columns:1fr 1fr}.c3.stats>:last-child{grid-column:1/-1}.stat{padding:15px 16px}.stat .mut{font-size:13px;line-height:1.35}.stat .big{font-size:21px}.stat .mini{width:50px}.stat .mini .mid{font-size:12px}.three{grid-template-columns:1fr 1.15fr 1fr}.tile{min-height:132px;gap:22px;padding:16px}.card{padding:17px;border-radius:19px}.xl.alt{display:none}.gate main{padding-top:10vh}}
+@media(max-width:820px){#note{bottom:calc(84px + env(safe-area-inset-bottom))}}body.gate #note{top:16px;bottom:auto}
 @media(max-width:345px){nav button{font-size:8.5px}.gauge .mid .big{font-size:clamp(13px,12cqw,27px)}.gauge .sub{font-size:10px}.rings{gap:12px}}
 @media(max-width:430px){.nums{grid-template-columns:1fr 1fr}.seg{width:100%;gap:1px;flex-wrap:wrap}.seg button{flex:1 1 auto;padding:6px 4px;font-size:13px;white-space:nowrap}.donutwrap{grid-template-columns:1fr}.plot{padding-left:44px;margin-left:-6px}.rows,.cols{left:44px;right:8px}}
 </style></head><body class="gate"><div id="app"><aside><div class="brand">FBA HUB</div><nav id="nav" aria-label="Sections"></nav></aside>
@@ -94,7 +95,7 @@ async function push(){if(busy)return;busy=true;
  while(dirty){dirty=false;note('Saving…');const {data,error}=await cloud.from('hub').update({data:db,version:ver+1}).eq('version',ver).select('version');
   if(error||!data.length){dirty=true;busy=false;return error?note('Not saved. '+why(error),'retry','Try again'):note('Not saved, because these records were changed on another device. Loading the latest will drop your last change here.','reload','Load latest')}
   ver=data[0].version}
- busy=false;note('Saved')}
+ const shared=await share();busy=false;if(dirty)return push();note(shared?'Saved':'Saved. The deal bot has not been told about the change yet: open this page again later to try again.')}
 // two-step sign-in: with it on, the password alone only gets as far as the code screen
 let factor=null,setup=null;
 async function enter(){const {data,error}=await cloud.auth.mfa.listFactors();
@@ -114,7 +115,7 @@ const twoStep=()=>setup?`<p class="mut">1. Scan this with an authenticator app o
  :factor?'<p class="mut">On. Signing in needs your password and a code from your phone.</p>':'<p class="mut">Off. Turn it on so that signing in needs your password and a code from your phone.</p><button class="main" id="mfaon">Set up two-step sign-in</button>';
 async function load(){const {data,error}=await cloud.from('hub').select('data,version').maybeSingle();
  if(error){if(gate)gate='failed';note(why(error),'reload','Try again');if(gate)render();return}
- dirty=false;if(data){db=fix(data.data);ver=data.version;gate=''}else gate='first';note('');if(!takeDeal())render()}
+ dirty=false;if(data){db=fix(data.data);ver=data.version;gate=''}else gate='first';note('');if(!takeDeal()){render();if(!gate)share()}}
 async function create(d){const {error}=await cloud.from('hub').insert({data:d,version:1});if(error&&error.code!=='23505')return note('Not saved. '+why(error));load()}
 // goods that went back: not stock, and only what was not refunded counts as spent
 const gone=o=>o.status==='Returned'||o.status==='Cancelled',net=o=>o.total-(o.refund||0);
@@ -145,6 +146,23 @@ const risky=name=>{const w=plain(name).split(' ');return db.avoid.filter(b=>{con
 const words=s=>new Set(plain(s).split(' ').filter(w=>w.length>2)),alike=(a,b)=>{const x=words(a),y=words(b),n=[...x].filter(w=>y.has(w)).length;return n>2&&n/Math.min(x.size,y.size)>=.6};
 const orderFor=d=>d.keep?null:db.orders.find(o=>o.date>=d.added&&o.status!=='Cancelled'&&o.items.some(i=>d.asin&&i.asin?i.asin===d.asin:d.shop&&plain(o.shop)===plain(d.shop)&&alike(i.name,d.name)))||null;
 const toBuy=()=>db.deals.filter(d=>!d.done&&!orderFor(d)).sort((a,b)=>b.at-a.at);
+// ---- sharing with the deal bot. It sees this list and nothing else, checks each product in its 6pm run, and leaves what it found next to the list. See supabase-pd.sql
+const forBot=()=>toBuy().map(d=>({id:d.id,name:d.name,shop:d.shop||'',url:d.url||'',asin:d.asin||'',ean:d.ean||'',buy:d.buy??null,sell:d.sell??null,profit:d.profit??null,img:cleanPic(d.img)}));
+// before supabase-pd.sql has been run there is nothing to share with, and that is not a fault
+const notSetUp=e=>e.code==='PGRST205'||e.code==='42P01';
+let told='';
+async function share(){const list=JSON.stringify(forBot());if(list===told)return true;const {data,error}=await cloud.from('pd').select('user_id').maybeSingle();if(error)return notSetUp(error);if(!data)return true;
+ const {error:e}=await cloud.from('pd').update({items:JSON.parse(list)}).eq('user_id',data.user_id);if(e)return false;told=list;return true}
+// puts the bot's last check on the cards. It does not check anything live. A price the bot could not read is left as it was
+const DAYTIME=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),short=s=>typeof s==='string'?s.slice(0,120):'';
+function useCheck(d,x){if(!x||!(x.at>=d.at))return false;const was=JSON.stringify(d),buy=!x.shopFail&&pence(x.buy)>0?pence(x.buy):d.buy,sell=pence(x.sell)>0?pence(x.sell):d.sell;
+ // other costs do not change with the buy price, so the profit moves by exactly the difference
+ if(pence(x.profit)!=null&&pence(x.buy)>0)d.profit=pence(buy==null?x.profit:x.profit+x.buy-buy);Object.assign(d,{buy,sell,checked:x.at,stock:x.stock===true?'in':x.stock===false?'out':'',shopFail:short(x.shopFail),amzFail:short(x.amzFail)});return JSON.stringify(d)!==was}
+async function refresh(id){if(dirty||busy)return;note('Loading the last check…');const {data,error}=await cloud.from('pd').select('results').maybeSingle();
+ if(error)return note(notSetUp(error)?'The deal bot cannot see this list yet. Open “Share PD list” in the bots folder first.':why(error));const r=data&&data.results,open=toBuy().filter(d=>!id||d.id===id);
+ if(!r||!r.items)return note('The bot has not checked this list yet. It checks once a day, at 6pm.');let changed=false,seen=0;for(const d of open){const x=r.items[d.id];if(x&&x.at>=d.at)seen++;changed=useCheck(d,x)||changed}
+ if(changed)save();drawDeals();if(!changed)note(!open.length?'Nothing to refresh.':!seen?(id?'The bot has not checked this one yet. It checks once a day, at 6pm.':'The bot has not checked these yet. It checks once a day, at 6pm.'):`Up to date. Last checked ${DAYTIME(r.at)}.`)}
+const drawDeals=()=>{const el=$('#pdlist');if(el){$('#view').className='';el.innerHTML=dealList()}};
 const pence=v=>{const n=v==null||v===''?NaN:Math.round(Number(v)*100)/100;return Math.abs(n)<1e5?n:null};
 // anyone can write a link, so only the kinds of value a deal should have are kept
 function cleanDeal(x){const t=(v,n)=>/^(string|number)$/.test(typeof v)?String(v).trim().slice(0,n):'',asin=cleanAsin(t(x.a,20)),ean=t(x.e,20),url=t(x.u,1500),whole=v=>Number.isInteger(v)&&v>0?v:0;
@@ -169,11 +187,14 @@ const nextPic=t=>{const [a,...rest]=(t.dataset.next||'').split(' ');if(a){t.data
 document.addEventListener('error',e=>{if(e.target.matches&&e.target.matches('.pic img'))nextPic(e.target)},true);
 document.addEventListener('load',e=>{const t=e.target;if(t.matches&&t.matches('.pic img')&&t.naturalWidth<3)nextPic(t)},true);
 const go=(url,label)=>`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-function dealCard(d){const roi=d.buy>0&&d.profit!=null?d.profit/d.buy*100:null,bad=risky(d.name),code=d.asin||d.ean,cell=(l,v,c='')=>`<div><span>${l}</span><b class="${c}">${v}</b></div>`,tone=d.profit==null?'':d.profit>0?'up':'warn';
- return `<div class="card" style="--h:${bad?SHADE.Dispatched:SHADE.Delivered}"><div class="head">${pic(d,true)}<div><h2>${esc(d.name)}</h2><span class="sub">${[d.shop,code].filter(Boolean).map(esc).join(' · ')}</span></div>${d.id===added?`<span class="chip" style="--s:${SHADE.Delivered}">Just added</span>`:''}</div>
+const AGAIN='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2"/><path d="M20 4v7h-7"/></svg>',mark=(t,s)=>`<span class="chip" style="--s:${SHADE[s]}">${t}</span>`;
+function dealCard(d){const roi=d.buy>0&&d.profit!=null?d.profit/d.buy*100:null,bad=risky(d.name),low=d.checked&&roi!=null&&(d.profit+.005)/d.buy<.3,code=d.asin||d.ean,cell=(l,v,c='')=>`<div><span>${l}</span><b class="${c}">${v}</b></div>`,tone=d.profit==null?'':d.profit>0?'up':'warn';
+ return `<div class="card" style="--h:${bad?SHADE.Dispatched:SHADE.Delivered}"><div class="head">${pic(d,true)}<div><h2>${esc(d.name)}</h2><span class="sub">${[d.shop,code].filter(Boolean).map(esc).join(' · ')}</span></div>${cloud?`<button class="again" data-again="${esc(d.id)}" aria-label="Refresh ${esc(d.name)}" title="Load the bot's last check">${AGAIN}</button>`:''}</div>
+ ${d.id===added||d.checked&&(d.stock||low)?`<p class="marks">${d.id===added?mark('Just added','Delivered'):''}${d.checked&&d.stock==='out'?mark('Sold out','Dispatched'):d.checked&&d.stock==='in'?mark('In stock','Delivered'):''}${low?mark('No longer worth buying','Returned'):''}</p>`:''}
  ${bad?`<p class="warn"><b>Stay away: ${esc(bad)} is on your brands to avoid.</b></p>`:''}
- <div class="nums"><label>Buy price £<input data-buy="${esc(d.id)}" value="${d.buy==null?'':d.buy.toFixed(2)}" inputmode="decimal"></label>${cell('Sells for',d.sell==null?'–':gbp(d.sell))}${cell('Profit',d.profit==null?'–':gbp(d.profit),tone)}${cell('ROI',roi==null?'–':roi.toFixed(0)+'%',tone)}</div>
+ <div class="nums"><label>Buy price £<input data-buy="${esc(d.id)}" value="${d.buy==null?'':d.buy.toFixed(2)}" inputmode="decimal"></label>${cell('Sells for',d.sell==null?'–':gbp(d.sell))}${cell('Profit',d.profit==null?'–':gbp(d.profit),tone)}${cell('ROI',roi==null?'–':(low&&roi>29?Math.floor(roi*10)/10:roi.toFixed(0))+'%',tone)}</div>
  ${d.sold||d.rank?`<p class="sub">${[d.sold?`${d.sold.toLocaleString('en-GB')}+ sold a month`:'',d.rank?`Sales rank ${d.rank.toLocaleString('en-GB')}`:''].filter(Boolean).join(' · ')}</p>`:''}
+ ${d.checked?`<p class="sub">Checked ${esc(DAYTIME(d.checked))}${d.shopFail?`. The shop could not be checked: ${esc(d.shopFail)}`:''}${d.amzFail?`. Amazon could not be checked: ${esc(d.amzFail)}`:''}</p>`:cloud?'<p class="sub">Not checked by the bot yet</p>':''}
  <p class="acts">${d.url?go(d.url,'Shop'):''}${d.asin?go('https://www.amazon.co.uk/dp/'+d.asin,'Amazon')+go('https://keepa.com/#!product/2-'+d.asin,'Keepa'):''}${code?go(sasLink(code,d.buy,d.sell),'SellerAmp'):''}</p>
  <p class="acts"><button class="main" data-bought="${esc(d.id)}">Bought</button><button data-deldeal="${esc(d.id)}">Remove</button></p></div>`}
 function dealList(){const open=toBuy(),had=db.deals.filter(d=>!open.includes(d)).sort((a,b)=>b.at-a.at);
@@ -254,7 +275,7 @@ Amazon(){const a=window.AMAZON,z=amz(),left=z.sales-z.fees,items=db.sales.length
  +(a?`<p class="mut">Last updated ${esc(a.updated)}</p><div class="c2 even">${stat('139,92,246',`Units sold, last ${esc(a.days)} days`,esc(a.sales.units),'')}${stat('134,223,166',`Sales, last ${esc(a.days)} days`,gbp(Number(a.sales.revenue)),'')}</div>
  <div class="card scroll"><h2>FBA stock</h2><table><tr><th>Product</th><th>Available</th><th>Inbound</th><th>Reserved</th></tr>${a.stock.map(x=>`<tr><td>${prod({name:x.title,asin:x.asin},`${esc(x.title)}<br><span class="sub">${esc(x.asin)}</span>`)}</td><td>${esc(x.available)}</td><td>${esc(x.inbound)}</td><td>${esc(x.reserved)}</td></tr>`).join('')}</table></div>`:'')
  +(a||z.to||n?'':`<div class="card" style="--h:${ICONS.Amazon[0]}"><p class="mut">No Amazon sales yet. Send Claude your Amazon statements, then import the file it makes on Home.</p></div>`)},
-'Deal check'(){return `<h1>Deal check</h1><div id="avoid">${avoidList()}</div>${dealList()}<details class="card add" style="--h:${ICONS['Deal check'][0]}" ${db.deals.length?'':'open'}><summary>Work out a deal by hand</summary><div class="grid">${[['name','Brand and product',''],['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'||k==='name'?'text':'decimal'}"></label>`).join('')}</div>
+'Deal check'(){return `<div class="bar top"><h1>Deal check</h1>${cloud?`<button id="againall">${AGAIN}Refresh all</button>`:''}</div><div id="avoid">${avoidList()}</div><div id="pdlist">${dealList()}</div><details class="card add" style="--h:${ICONS['Deal check'][0]}" ${db.deals.length?'':'open'}><summary>Work out a deal by hand</summary><div class="grid">${[['name','Brand and product',''],['code','EAN or ASIN',''],['buy','Buy price £ each',''],['sell','Sale price £',''],['ref','Referral fee %','15'],['fba','FBA fee £ (before VAT)',''],['ship','Shipping and prep £ each','0.30'],['roi','Target ROI %','30']].map(([k,l,v])=>`<label>${l}<input id="d_${k}" value="${v}" inputmode="${k==='code'||k==='name'?'text':'decimal'}"></label>`).join('')}</div>
  <div id="brand" role="status"></div>
  <p><label><input type="checkbox" id="d_vat" checked> Add 20% VAT to Amazon fees (for sellers who are not VAT registered)</label></p>
  <div id="out" class="mut">Enter the buy price, sale price and FBA fee.</div>
@@ -427,6 +448,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button')||e.targ
  if(b.id==='sas')window.open(sasLink($('#d_code').value.trim(),$('#d_buy').value,$('#d_sell').value),'_blank','noopener');
  if(b.id==='d_save'){const v=k=>$('#d_'+k).value.trim(),code=cleanAsin(v('code')),num=/^\d{8}$|^\d{11,14}$/.test(code);if(!v('name')||!(Number(v('buy'))>0))return alert('Fill in the product and the buy price.');if(code&&!num&&badAsin(code))return alert('Check the EAN or ASIN, or leave it blank.');
   addDeal({n:v('name'),a:num?'':code,e:num?code:'',b:v('buy'),s:v('sell'),p:calc()})}
+ if(b.id==='againall')refresh();
+ if(b.dataset.again)refresh(b.dataset.again);
  if(b.dataset.bought){const d=db.deals.find(d=>d.id===b.dataset.bought);d.done=today();save();render()}
  if(b.dataset.unbought){const d=db.deals.find(d=>d.id===b.dataset.unbought);d.done='';d.keep=true;save();render()}
  if(b.dataset.deldeal&&confirm('Remove this deal?')){db.deals=db.deals.filter(d=>d.id!==b.dataset.deldeal);save();render()}
@@ -454,7 +477,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const id=e.targe
 if(cloud||!takeDeal())render();
 addEventListener('hashchange',()=>{catchDeal();takeDeal()});
 if(cloud){
- cloud.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){db=null;dirty=false;ver=0;tab='Home';range='All time';review=null;factor=setup=null;gate='login';note('');render()}});
+ cloud.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){db=null;dirty=false;ver=0;told='';tab='Home';range='All time';review=null;factor=setup=null;gate='login';note('');render()}});
  cloud.auth.getSession().then(({data})=>{if(data.session)enter();else{gate='login';render()}});
  // pick up changes made on another device when this page is looked at again
  document.addEventListener('visibilitychange',async()=>{if(document.hidden||gate||dirty||busy)return;
